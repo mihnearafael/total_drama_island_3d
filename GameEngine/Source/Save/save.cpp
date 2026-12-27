@@ -21,6 +21,9 @@ static const char* FILE_NAME = "savegame.txt";
 // The saved game that waits until its scene is built, empty if there is none
 static std::string savedText;
 
+// The last checkpoint, written like a saved game
+static std::string checkpoint;
+
 // A number made from all the characters. If it is not the one in the file, somebody or something has changed the text
 static unsigned int getChecksum(const std::string& text)
 {
@@ -120,6 +123,8 @@ static void writeGame(std::ostream& file)
 	file << "hasIdol " << player.hasIdol << "\n";
 	file << "onGround " << player.onGround << "\n";
 	file << "canJumpAgain " << player.canJumpAgain << "\n";
+	file << "flightTime " << player.flightTime << "\n";
+	writeVector(file, "flightStart", player.flightStart);
 	writeVector(file, "velocity", player.velocity);
 	writeVector(file, "safePosition", player.safePosition);
 
@@ -146,6 +151,28 @@ void saveGame()
 	showMessage("Chris", file ? "The game is saved." : "The game could not be saved.");
 }
 
+// Loads the scene of a saved game. The rest of the text waits until the scene is ready
+static void startSavedGame(const std::string& text)
+{
+	std::istringstream start(text);
+	int savedScene = (int)readNumber(start, "scene");
+	character = (int)readNumber(start, "character");
+	startNewGame(savedScene);
+	savedText = text;
+}
+
+void saveCheckpoint()
+{
+	std::ostringstream text;
+	writeGame(text);
+	checkpoint = text.str();
+}
+
+void loadCheckpoint()
+{
+	startSavedGame(checkpoint);
+}
+
 void loadGame()
 {
 	std::ifstream file(FILE_NAME);
@@ -167,11 +194,7 @@ void loadGame()
 		return;
 	}
 
-	std::istringstream start(text);
-	int savedScene = (int)readNumber(start, "scene");
-	character = (int)readNumber(start, "character");
-	startNewGame(savedScene);
-	savedText = text;
+	startSavedGame(text);
 }
 
 // Reads the values in the order in which they were written
@@ -196,6 +219,8 @@ static void readGame(std::istream& file)
 	player.hasIdol = readNumber(file, "hasIdol") == 1;
 	player.onGround = readNumber(file, "onGround") == 1;
 	player.canJumpAgain = readNumber(file, "canJumpAgain") == 1;
+	player.flightTime = (float)readNumber(file, "flightTime");
+	player.flightStart = readVector(file, "flightStart");
 	player.velocity = readVector(file, "velocity");
 	player.safePosition = readVector(file, "safePosition");
 
@@ -217,6 +242,7 @@ bool restoreGame()
 		return false;
 
 	std::istringstream file(savedText);
+	checkpoint = savedText;
 	savedText.clear();
 	readGame(file);
 
@@ -224,7 +250,7 @@ bool restoreGame()
 	{
 		holdItem(heldItem);
 		gameState = PLAYING;
-		showMessage("Chris", "Welcome back! The game is loaded.");
+		showMessage("Chris", "Welcome back! The game goes on from here.");
 	}
 	else
 	{

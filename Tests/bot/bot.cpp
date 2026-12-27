@@ -1,5 +1,6 @@
 // Commands for the test program. usage: bot script < commands
 #include "driver.hpp"
+#include "pilot.hpp"
 #include "play.hpp"
 #include "Items/pickups.hpp"
 #include "Player/player.hpp"
@@ -33,6 +34,11 @@ static void runScript()
 		in >> command;
 		float x = 0, y = 0, z = 0, a = 0, b = 0;
 		if (command == "frames") { int n; double dt = 1.0 / 60; in >> n >> dt; frames(n, dt == 0 ? 1.0 / 60 : dt); }
+		else if (command == "measure")		// how long one frame takes on this computer
+		{
+			int n; in >> n; auto start = std::chrono::steady_clock::now(); frames(n);
+			std::cout << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / n << " ms for a frame, " << renderedObjects << " objects" << std::endl;
+		}
 		else if (command == "click") { std::getline(in >> std::ws, text); if (!click(text)) std::cout << "no button: " << text << std::endl; }
 		else if (command == "tap") { in >> text; tap(KEYS.at(text)); }
 		else if (command == "press") { in >> text; key(KEYS.at(text), true); }
@@ -42,6 +48,7 @@ static void runScript()
 		else if (command == "eye") { in >> x >> y >> z >> a >> b; camera = Camera(glm::vec3(x, y, z), fromAngles(a, b), glm::vec3(0, 1, 0)); }
 		else if (command == "player") { in >> x >> z >> a; if (!(in >> y)) y = getGroundHeight(x, z) + 0.01f; player.node->position = glm::vec3(x, y, z); player.velocity = glm::vec3(0); player.safePosition = player.node->position; player.node->rotation.y = a; resetCamera(a); }
 		else if (command == "where") { glm::vec3 p = player.node->position; std::cout << "player " << p.x << " " << p.y << " " << p.z << " hearts " << player.hearts << " ground " << player.onGround << " turn " << player.node->rotation.y << std::endl; }
+		else if (command == "free") gameState = (GameState)99;		// only the scene, without windows and without the follow camera
 		else if (command == "size") { in >> x >> y; resize((int)x, (int)y); }
 		else if (command == "shot") { in >> text; shot(text); }
 		else if (command == "state") { std::cout << "state " << gameState << " scene " << currentScene << " time " << gameTime << " objects " << renderedObjects << std::endl; }
@@ -70,6 +77,26 @@ static void runPlay(unsigned firstSeed, int count, double fps)
 	}
 }
 
+// Only one trial. usage: bot trial <first seed> <how many> <task 1 to 3> [plans] [frames per second] [mistakes in percent]
+static void runTrial(unsigned firstSeed, int count, int task, double fps)
+{
+	frameTime = 1.0 / fps;
+	for (int i = 0; i < count; i++)
+	{
+		unsigned seed = firstSeed + i;
+		auto start = std::chrono::steady_clock::now();
+		Result r = playTrial(seed % 2, task - 1, seed);
+		double real = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+		std::cout << "seed " << seed << (seed % 2 == GWEN ? " Gwen" : " Duncan") << " task " << task << ": " << (r.won ? "won" : "NOT WON ") << r.problem << ", deaths " << r.deaths << ", " << (int)r.seconds
+			<< " s, hearts " << player.hearts << ", hits " << hits << ", marshmallows " << marshmallows << ", plans " << plansTried << " (" << real << " s real time)" << std::endl;
+		check(r.won, "trial " + std::to_string(task) + " with seed " + std::to_string(seed) + " was not finished: " + r.problem);
+		if (!r.won) return;
+		tap(GLFW_KEY_ESCAPE); step();
+		check(click("Main menu"), "no way back to the menu");
+		step();
+	}
+}
+
 int runTest(int argc, char** argv)
 {
 	std::string mode = argc > 1 ? argv[1] : "script";
@@ -78,5 +105,11 @@ int runTest(int argc, char** argv)
 	if (mode == "rules") runRules(argc > 2 ? argv[2] : "", argc > 3 ? atoi(argv[3]) : 1);
 	if (mode == "monkey") runMonkey(argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 4 ? atoi(argv[4]) : 20000);
 	if (mode == "play") runPlay(argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 4 ? atof(argv[4]) : 60);
+	if (mode == "trial")
+	{
+		if (argc > 5) plansForEachStep = atoi(argv[5]);
+		if (argc > 7) mistakes = atoi(argv[7]);
+		runTrial(argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 4 ? atoi(argv[4]) : 1, argc > 6 ? atof(argv[6]) : 60);
+	}
 	return failures == 0 ? 0 : 1;
 }

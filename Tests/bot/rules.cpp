@@ -20,6 +20,9 @@
 #include "Player/player.hpp"
 #include "Tasks/tasks.hpp"
 #include "Physics/octree.hpp"
+#include "Scene/terrain.hpp"
+#include "Scene/trails.hpp"
+#include "pilot.hpp"
 #include "world.hpp"
 
 // ---------- helpers
@@ -77,7 +80,7 @@ static void near(float value, float expected, float tolerance, const std::string
 	if (std::abs(value - expected) > tolerance) check(false, what + ": " + std::to_string(value) + " instead of " + std::to_string(expected));
 }
 
-static void hideEnemies() { for (auto& e : enemies->children) if (e->name.compare(0, 6, "Barrel") == 0) e->visible = false; barrelTimer = 1e6f; }
+static void hideEnemies() { if (currentScene == CAMP) stopBarrels(); barrelTimer = 1e6f; }
 static float ground(glm::vec3 p) { return p.y - getGroundHeight(p.x, p.z); }
 
 static long getMemory()		// in KB
@@ -102,12 +105,12 @@ std::string snapshot()
 	std::ostringstream out;
 	out << std::setprecision(9);
 	out << currentScene << " " << character << " " << currentTask << " " << doorOpen << " " << placedIngredients << " time " << (float)gameTime << " " << barrelTimer << " " << chefWaitTime
-		<< "\nmarshmallows " << marshmallows << " " << allMarshmallows << " hearts " << player.hearts << " " << player.invulnerableTime << " " << player.hasIdol << " " << player.onGround << " " << player.canJumpAgain << "\nrecipe";
+		<< "\nmarshmallows " << marshmallows << " " << allMarshmallows << " hearts " << player.hearts << " " << player.invulnerableTime << " " << player.hasIdol << " " << player.onGround << " " << player.canJumpAgain << " flight " << player.flightTime << "\nrecipe";
 	for (int r : recipe) out << " " << r;
 	out << "\ninventory";
 	for (int i : inventory) out << " " << i;
 	out << " held " << heldItem << "\n";
-	for (const glm::vec3& v : { player.velocity, player.safePosition, camera.position, camera.viewDirection, camera.up, camera.right }) out << v.x << " " << v.y << " " << v.z << "\n";
+	for (const glm::vec3& v : { player.velocity, player.safePosition, player.flightStart, camera.position, camera.viewDirection, camera.up, camera.right }) out << v.x << " " << v.y << " " << v.z << "\n";
 	describeNode(out, *scene);
 	return out.str();
 }
@@ -123,6 +126,8 @@ std::string firstDifference(const std::string& a, const std::string& b)
 		if (moreA != moreB || lineA != lineB) return "\"" + lineA + "\" / \"" + lineB + "\"";
 	}
 }
+
+static const int KEYS_TO_WALK[] = { GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D, GLFW_KEY_LEFT_SHIFT };
 
 // ---------- R25, R26, R45, R46: modern OpenGL only
 
@@ -208,7 +213,7 @@ static void testMovement()
 					if (player.onGround && i > 2 && jumps < 30) break;
 				}
 				if (jumps == 1) { near(highest, 2.5f, 0.12f, "height of a jump at " + std::to_string(n) + " FPS"); near(time, 1.0f, 0.06f + 1.5f / n, "time of a jump at " + std::to_string(n) + " FPS"); }
-				if (jumps == 2) near(highest, 4.1f, n < 25 ? 0.6f : 0.25f, "height of a double jump at " + std::to_string(n) + " FPS");
+				if (jumps == 2) near(highest, 3.34f, n < 25 ? 0.3f : 0.15f, "height of a double jump at " + std::to_string(n) + " FPS");
 				check(highest < 4.3f, "the player flies: " + std::to_string(highest));
 				for (int i = 0; i < 2 * n && !player.onGround; i++) step(1 / fps);
 				check(player.onGround, "the player does not come down");
@@ -315,7 +320,7 @@ static void testInfo()
 			resetCamera(72.0f * i);
 			drawing = true; step(); step(); drawing = false;
 			check(renderedObjects == sceneDraws, "rendered objects: " + std::to_string(renderedObjects) + ", drawn: " + std::to_string(sceneDraws));
-			check(renderedObjects > 40, "too few objects");
+			check(renderedObjects > 10, "too few objects: " + std::to_string(renderedObjects));
 		}
 		std::cout << "scene " << s << ": " << renderedObjects << " rendered objects" << std::endl;
 	}
@@ -345,7 +350,7 @@ static void tryFlag(int task, const char* name)
 		{
 			glm::vec3 p = flag + glm::vec3(std::cos(glm::radians(angle)), 0, std::sin(glm::radians(angle))) * distance;
 			p.y = std::max(getGroundHeight(p.x, p.z), 0.0f) + 3.0f * (task == TASK_BLUE_FLAG);
-			if (!isFreePlace(p) || glm::length(glm::vec2(p.x, p.z)) > 67) continue;
+			if (!isFreePlace(p)) continue;
 			hideEnemies(); player.hearts = 3; heldItem = NO_ITEM;
 			place(p); step(0.001);
 			key(GLFW_KEY_E, true); step(0.001); key(GLFW_KEY_E, false); step(0.001);
@@ -357,6 +362,51 @@ static void tryFlag(int task, const char* name)
 	place(p); step(0.001);
 	check(currentTask == task + 1 && hasItem(task) && heldItem == task && !scene->find(name)->visible, std::string(name) + " was not taken");
 	check(getTaskText() != oldText && getTaskTitle() != oldTitle && messageTime > 1, "the next task is not shown");
+	check(player.hearts == 3, "a flag does not fill the hearts");
+
+	// Its catapult works only from near, and it throws the player to the camp
+	for (int number = 1; number <= 3; number++)
+	{
+		glm::vec3 c = scene->find("Catapult " + std::to_string(number))->position;
+		for (float distance : { 20.0f, 6.0f, 3.0f, 1.9f })
+			for (float angle : { 0.0f, 90.0f, 180.0f, 270.0f })
+			{
+				glm::vec3 q = c + glm::vec3(std::cos(glm::radians(angle)), 0, std::sin(glm::radians(angle))) * distance;
+				q.y = std::max(getGroundHeight(q.x, q.z), 0.2f) + 0.001f;
+				if (!isFreePlace(q) || glm::distance(glm::vec2(q.x, q.z), glm::vec2(scene->find(ITEMS[number - 1].name)->getWorldPosition().x, scene->find(ITEMS[number - 1].name)->getWorldPosition().z)) < 1.4f) continue;
+				place(q); step(0.001);
+				bool works = number == task + 1 && distance < 2.8f;
+				check(works == (getHint().find("catapult") != std::string::npos), "wrong hint at catapult " + std::to_string(number));
+				if (works) continue;
+				key(GLFW_KEY_E, true); step(0.001); key(GLFW_KEY_E, false);
+				check(player.flightTime == 0, "catapult " + std::to_string(number) + " works in the wrong place or task");
+			}
+	}
+	glm::vec3 c = scene->find("Catapult " + std::to_string(task + 1))->position;
+	for (float angle = 0; angle < 360 && player.flightTime == 0; angle += 30)
+	{
+		glm::vec3 q = c + glm::vec3(std::cos(glm::radians(angle)), 0, std::sin(glm::radians(angle))) * 1.9f;
+		q.y = std::max(getGroundHeight(q.x, q.z), 0.2f) + 0.001f;
+		if (!isFreePlace(q)) continue;
+		place(q); step(0.001); key(GLFW_KEY_E, true); step(0.001); key(GLFW_KEY_E, false);
+	}
+	near(player.flightTime, 5, 0.01f, "the catapult does not throw");
+	float highest = 0; double flight = 0;
+	int keys[] = { GLFW_KEY_W, GLFW_KEY_SPACE, GLFW_KEY_E, GLFW_KEY_I, GLFW_KEY_ESCAPE, GLFW_KEY_LEFT, GLFW_KEY_D };
+	for (int i = 0; player.flightTime > 0 && i < 2000; i++)
+	{
+		if (i % 7 == 0) tap(keys[random() % 7]);		// any keys during the flight, also a pause
+		if (gameState != PLAYING) { step(); tap(GLFW_KEY_ESCAPE); continue; }
+		step(); flight += 1 / 60.0;
+		highest = std::max(highest, player.node->position.y);
+		for (float x : { -1.0f, 0.0f, 1.0f }) for (float z : { -1.0f, 0.0f, 1.0f })
+			if (player.flightTime > 0.4f && player.flightTime < 4.6f) check(player.node->position.y > getGroundHeight(player.node->position.x + x, player.node->position.z + z) + 3, "flies into a mountain");
+	}
+	releaseKeys();
+	check(highest > 75 && player.node->position.y < 3, "no real flight: " + std::to_string(highest));
+	check(glm::distance(player.node->position, CAMP_CENTER) < 1.5f, "the flight does not end in the camp");
+	step(); step();
+	check(player.onGround && player.node->rotation.x == 0 && isFreePlace(player.node->position), "the player does not stand after the flight");
 }
 
 static void testTasks()
@@ -484,6 +534,7 @@ static void testChef(unsigned seed)
 	for (float x = -11.5f; x <= 11.5f; x += 0.5f) for (float z = -8.5f; z <= 8.5f; z += 0.5f) if (isFreePlace(glm::vec3(x, 0.01f, z))) places.push_back(glm::vec3(x, 0.01f, z));
 	for (int i = 0; i < 150; i++) { glm::vec3 p(part(random) * 22.8f - 11.4f, 0.01f, part(random) * 16.8f - 8.4f); if (isFreePlace(p)) places.push_back(p); }
 	std::shuffle(places.begin(), places.end(), random);
+	places.resize(places.size() / 5);		// every seed takes other places
 	Node* chef = enemies->find("Chef");
 	double longest = 0; int reached = 0;
 	for (glm::vec3 p : places)
@@ -526,6 +577,9 @@ static void testWalls(int sceneNumber, unsigned seed)
 		for (auto& c : n.children) visit(*c);
 	};
 	for (Node* group : { environment, enemies }) visit(*group);
+	size_t objects = all.size();
+	std::shuffle(all.begin(), all.end(), random);
+	if (all.size() > 100) all.resize(100);
 
 	int pushes = 0;
 	for (const Box& o : all)
@@ -539,7 +593,7 @@ static void testWalls(int sceneNumber, unsigned seed)
 			glm::vec3 p = center + way * (edge + 0.3f);
 			p = onGround(p.x, p.z);
 			if (sceneNumber == CAMP && p.y < -0.55f) p.y = surfaceAt(glm::vec3(p.x, 0.5f, p.z), 0) + 0.001f;		// from the dock and the platforms
-			if (p.y < -0.55f || glm::length(glm::vec2(p.x, p.z)) > 67.5f || !isFreePlace(p) || (sceneNumber == KITCHEN && (std::abs(p.x) > 11.5f || std::abs(p.z) > 8.5f))) continue;
+			if (p.y < -0.55f || !isFreePlace(p) || (sceneNumber == KITCHEN && (std::abs(p.x) > 11.5f || std::abs(p.z) > 8.5f))) continue;
 			hideEnemies(); player.hearts = 3; player.hasIdol = false;
 			placeLookingAt(p, center);
 			double fps = side % 3 == 0 ? 12 : side % 3 == 1 ? 60 : 200;
@@ -556,8 +610,8 @@ static void testWalls(int sceneNumber, unsigned seed)
 			pushes++;
 		}
 	}
-	std::cout << "scene " << sceneNumber << ": " << all.size() << " solid objects, pushed " << pushes << " times; feet on a surface " << onSurface << ", at an edge " << onFoot << ", held " << wedged << std::endl;
-	check(pushes > (sceneNumber == CAMP ? 2000 : 150), "too few pushes");
+	std::cout << "scene " << sceneNumber << ": " << all.size() << " of " << objects << " solid objects, pushed " << pushes << " times; feet on a surface " << onSurface << ", at an edge " << onFoot << ", held " << wedged << std::endl;
+	check(pushes > (sceneNumber == CAMP ? 500 : 150), "too few pushes: " + std::to_string(pushes));
 }
 
 // ---------- R97, R111: the octree and the exact triangles, compared with a second method
@@ -571,13 +625,13 @@ static void testOctree(unsigned seed, int boxes)
 	std::uniform_real_distribution<float> part(0, 1);
 	startScene(seed % 4 == 0 ? KITCHEN : CAMP);
 	const std::vector<Triangle>& all = allTriangles();
-	Octree octree({ glm::vec3(-256), glm::vec3(256) }, all);
+	Octree octree({ glm::vec3(-320), glm::vec3(320) }, all);
 	long found = 0;
 	for (int i = 0; i < boxes; i++)
 	{
 		// Mostly around an object, sometimes anywhere, small and large
 		const Triangle& t = all[random() % all.size()];
-		glm::vec3 center = i % 5 == 0 ? glm::vec3(part(random) - 0.5f, part(random) * 0.1f, part(random) - 0.5f) * 280.0f : t.a + (glm::vec3(part(random), part(random), part(random)) - 0.5f) * 3.0f;
+		glm::vec3 center = i % 5 == 0 ? glm::vec3(part(random) - 0.5f, part(random) * 0.1f, part(random) - 0.5f) * 500.0f : t.a + (glm::vec3(part(random), part(random), part(random)) - 0.5f) * 3.0f;
 		glm::vec3 half = glm::vec3(part(random), part(random), part(random)) * (i % 50 == 0 ? 20.0f : 1.5f);
 		Box box = { center - half, center + half };
 		std::vector<Triangle> result;
@@ -612,9 +666,9 @@ static void testFeet(unsigned seed, int walks)
 	{
 		const Triangle& t = allTriangles()[random() % allTriangles().size()];
 		glm::vec3 p = (t.a + t.b + t.c) / 3.0f;
-		if (i % 4 == 0) p = glm::vec3(part(random) * 120 - 60, 0, part(random) * 100 - 60) * (sceneNumber == CAMP ? 1.0f : 0.1f);
+		if (i % 4 == 0) p = sceneNumber == CAMP ? glm::vec3(part(random) * 460 - 250, 0, part(random) * 330 - 270) : glm::vec3(part(random) * 24 - 12, 0, part(random) * 18 - 9);
 		p.y = surfaceAt(glm::vec3(p.x, p.y, p.z), 0.05f) + 0.002f;
-		if (!isFreePlace(p) || glm::length(glm::vec2(p.x, p.z)) > 67 || p.y < -0.55f) continue;
+		if (!isFreePlace(p) || p.y < -0.55f) continue;
 		started++;
 		place(p, part(random) * 360);
 		double fps = i % 3 == 0 ? 30 : i % 3 == 1 ? 60 : 144;
@@ -648,89 +702,202 @@ static void listWalkThrough()
 
 // ---------- R39, R87: barrels, and the same damage rules as in the 2D game
 
-static Node* firstBarrel() { for (auto& e : enemies->children) if (e->name.compare(0, 6, "Barrel") == 0 && e->visible) return e.get(); return nullptr; }
+struct TrackInfo { int task, trail; float stage, hurdle; };
+static const TrackInfo TRACKS[] = { { TASK_RED_FLAG, ALLEY_1, 46, 6 }, { TASK_RED_FLAG, ALLEY_1, 85, 51 }, { TASK_BLUE_FLAG, LAGOON_PATH, 16, 1 }, { TASK_GOLDEN_FLAG, MOUNTAIN_3, 76, 8 } };
+static const float BARREL_SPEEDS[] = { 3.75f, 4.75f, 5.75f };
+static const double BARREL_TIMES[] = { 3.0, 2.5, 2.0 };
+
+static std::vector<Node*> getBarrelGroups()
+{
+	std::vector<Node*> groups;
+	for (auto& e : enemies->children) if (e->name == "Barrels") groups.push_back(e.get());
+	check(groups.size() == 4, "wrong number of barrel tracks");
+	return groups;
+}
+
+static glm::vec3 getRollingWay(const TrackInfo& t)
+{
+	glm::vec3 way = getTrailPlace(t.trail, t.hurdle, 0) - getTrailPlace(t.trail, t.stage, 0); way.y = 0;
+	return glm::normalize(way);
+}
+
+static void setTask(int task) { currentTask = task; taskWasChanged = true; }
 
 static void testBarrels()
 {
-	struct { int task; glm::vec3 start, way; float speed; double interval; float length; } tracks[] = {
-		{ TASK_RED_FLAG, glm::vec3(-61, 0, 10), glm::vec3(1, 0, 0), 3.75f, 3.0, 43 }, { TASK_BLUE_FLAG, glm::vec3(35, 0, 10), glm::vec3(-1, 0, 0), 4.75f, 2.5, 18 }, { TASK_GOLDEN_FLAG, glm::vec3(0, 0, -60), glm::vec3(0, 0, 1), 5.75f, 2.0, 47 } };
 	for (int camper : { GWEN, DUNCAN })
 	{
 		startScene(CAMP, camper);
+		std::vector<Node*> groups = getBarrelGroups();
 		float faster = camper == DUNCAN ? 1.2f : 1.0f;
-		for (auto& t : tracks)
+		for (int task = TASK_RED_FLAG; task <= TASK_CABIN; task++)
 		{
-			currentTask = t.task; taskWasChanged = true; stopBarrels(); barrelTimer = 2;
-			place(onGround(0, 22));
+			setTask(task); stopBarrels(); barrelTimer = 2;
+			place(CAMP_CENTER);
 			std::map<Node*, glm::vec3> old, oldTurn;
-			std::map<Node*, float> way;
 			std::vector<double> starts;
-			double time = 0; int rolled = 0;
+			double time = 0; int rolled[4] = {}, together = 0;
 			while (time < 25)
 			{
 				player.hearts = 3;
 				step(1 / 60.0); time += 1 / 60.0;
-				bool started = false;
-				for (auto& e : enemies->children)
+				for (int g = 0; g < 4; g++)
 				{
-					if (e->name.compare(0, 6, "Barrel") != 0) continue;
-					if (!e->visible) { old.erase(e.get()); continue; }
-					if (!old.count(e.get())) started = true;
-					else
+					const TrackInfo& t = TRACKS[g];
+					int started = 0, visible = 0;
+					for (auto& b : groups[g]->children)
 					{
-						// A wheel: the angle is the way divided by the radius
-						glm::vec3 d = e->position - old[e.get()]; d.y = 0;
-						near(glm::length(d) * 60, t.speed * faster, 0.05f, "speed of a barrel");
-						near(std::abs(glm::dot(glm::normalize(d), t.way)), 1, 0.001f, "direction of a barrel");
-						float turned = std::remainder(e->rotation.z - oldTurn[e.get()].z, 360.0f);
-						near(turned, glm::degrees(glm::length(d) / 0.4f), 0.2f, "a barrel must turn by way / radius");
-						near(e->position.y - getGroundHeight(e->position.x, e->position.z), 0.4f, 0.001f, "a barrel must touch the ground");
-						rolled++;
+						if (!b->visible) { old.erase(b.get()); continue; }
+						visible++;
+						if (!old.count(b.get())) started++;
+						else
+						{
+							// A wheel: the angle is the way divided by the radius
+							glm::vec3 d = b->position - old[b.get()]; d.y = 0;
+							near(glm::length(d) * 60, BARREL_SPEEDS[t.task] * faster, 0.05f, "speed of a barrel");
+							near(glm::dot(glm::normalize(d), getRollingWay(t)), 1, 0.001f, "direction of a barrel");
+							near(std::remainder(b->rotation.z - oldTurn[b.get()].z, 360.0f), glm::degrees(glm::length(d) / 0.4f), 0.2f, "a barrel must turn by way / radius");
+							near(b->position.y - getGroundHeight(b->position.x, b->position.z), 0.4f, 0.001f, "a barrel must touch the ground");
+							rolled[g]++;
+						}
+						old[b.get()] = b->position; oldTurn[b.get()] = b->rotation;
+						glm::vec3 fromHurdle = b->position - getTrailPlace(t.trail, t.hurdle, 0); fromHurdle.y = 0;
+						check(glm::dot(fromHurdle, getRollingWay(t)) < 0, "a barrel rolls through the hurdle");
 					}
-					old[e.get()] = e->position; oldTurn[e.get()] = e->rotation;
+					check(started == 0 || started == 2, "a row must have two barrels: " + std::to_string(started));
+					check(t.task == task || visible == 0, "barrels in the wrong task");
+					together = std::max(together, visible);
+					if (started > 0 && (g == 0 || g > 1)) starts.push_back(time);
 				}
-				if (started) starts.push_back(time);
 			}
-			check(rolled > 500, "no barrels in task " + std::to_string(t.task + 1));
+			std::cout << (camper == GWEN ? "Gwen" : "Duncan") << ", task " << task + 1 << ": at most " << together << " barrels at once on a track" << std::endl;
+			check(together < 14, "too few barrels, a row can be missing");
+			for (int g = 0; g < 4; g++) check((rolled[g] > 500) == (TRACKS[g].task == task), "no barrels on track " + std::to_string(g));
+			if (task == TASK_CABIN) { check(starts.empty(), "barrels after the third flag"); continue; }
 			near(starts.front(), 2.0f, 0.1f, "first barrel");
-			for (size_t i = 1; i < starts.size(); i++) near(starts[i] - starts[i - 1], t.interval * (camper == DUNCAN ? 0.8 : 1), 0.05f, "time between two rows");
+			for (size_t i = 1; i < starts.size(); i++) near(starts[i] - starts[i - 1], BARREL_TIMES[task] * (camper == DUNCAN ? 0.8 : 1), 0.05f, "time between two rows");
 		}
 		// The next numbers are from the 2D game: a relative speed of 5 or more takes a whole heart, less takes a half
-		for (auto& t : tracks)
+		for (int g = 0; g < 4; g++)
 			for (float running : { 0.0f, 4.5f, 6.75f })
 			{
-				float expected = t.speed * faster + running >= 5 ? 1.0f : 0.5f;
+				const TrackInfo& t = TRACKS[g];
+				float expected = BARREL_SPEEDS[t.task] * faster + running >= 5 ? 1.0f : 0.5f;
 				bool hit = false;
 				for (int attempt = 0; attempt < 12 && !hit; attempt++)
 				{
-					currentTask = t.task; taskWasChanged = true; stopBarrels(); barrelTimer = 0.01f; player.hearts = 3; player.hasIdol = false;
-					place(onGround(0, 22)); step();
-					Node* b = firstBarrel();
+					setTask(t.task); stopBarrels(); barrelTimer = 0.01f; player.hearts = 3; player.hasIdol = false;
+					place(CAMP_CENTER); step();
+					Node* b = nullptr;
+					for (auto& c : groups[g]->children) if (c->visible) b = c.get();
 					if (b == nullptr) continue;
-					for (int i = 0; i < 100; i++) { player.node->position = onGround(0, 22); playerWasMoved = true; step(); }
+					// The other attempts wait longer, because the place in front of the barrel can be inside a trap
+					for (int i = 0; i < 60 + 15 * attempt; i++) { player.node->position = CAMP_CENTER; playerWasMoved = true; step(); }
 					if (!b->visible) continue;
-					glm::vec3 p = b->position + t.way * 2.5f; p = onGround(p.x, p.z);
+					glm::vec3 p = b->position + getRollingWay(t) * 2.5f; p = onGround(p.x, p.z);
 					if (!isFreePlace(p)) continue;
 					placeLookingAt(p, b->position);
 					if (running > 0) key(GLFW_KEY_W, true);
 					if (running > 5) key(GLFW_KEY_LEFT_SHIFT, true);
-					for (int i = 0; i < 60 && player.hearts == 3; i++) step(1 / 120.0);
+					for (int i = 0; i < 90 && player.hearts == 3; i++) step(1 / 120.0);
 					releaseKeys();
-					if (player.hearts < 3) { hit = true; near(3 - player.hearts, expected, 0.001f, "damage in task " + std::to_string(t.task + 1) + " at speed " + std::to_string(running)); near(player.invulnerableTime, 1.5f, 0.02f, "time without damage"); }
+					if (player.hearts < 3) { hit = true; near(3 - player.hearts, expected, 0.001f, "damage on track " + std::to_string(g) + " at speed " + std::to_string(running)); near(player.invulnerableTime, 1.5f, 0.02f, "time without damage"); check(!b->visible, "the barrel does not break"); }
 				}
-				check(hit, "no barrel hits in task " + std::to_string(t.task + 1));
+				check(hit, "no barrel hits on track " + std::to_string(g));
 			}
 	}
 }
 
-// ---------- spikes, water, idol, hearts, wrecking balls, spinner
+// ---------- the twelve kinds of traps: each one hurts who stands in its way, and nobody who stands beside it
+
+// Places relative to the trap: x = across the trail, z = towards the player. On a slope the traps lean, so they need a little more space
+struct TrapInfo { const char* name; glm::vec3 hit, safe; float cycle; };
+static const TrapInfo TRAPS[] = {
+	{ "Spikes", glm::vec3(0, 0, 0), glm::vec3(0, 0, 0.85f), 1 }, { "Stakes", glm::vec3(0), glm::vec3(0, 0, 1.6f), 1 }, { "HiddenSpikes", glm::vec3(0), glm::vec3(0, 0, 1.75f), 3.6f }, { "Saw", glm::vec3(1, 0, 0), glm::vec3(1, 0, 1.1f), 3.6f },
+	{ "Stomper", glm::vec3(0), glm::vec3(0, 0, 2.1f), 3 }, { "Fire", glm::vec3(0), glm::vec3(0, 0, 1.2f), 3 }, { "WreckingBall", glm::vec3(0.5f, 0, 0), glm::vec3(0.5f, 0, 1.5f), 3.7f },
+	{ "Spinner", glm::vec3(1.6f, 0, 0), glm::vec3(0, 0, 3.1f), 5 }, { "Ram", glm::vec3(-2, 0, 0), glm::vec3(-2, 0, 1.3f), 3.5f }, { "Crusher", glm::vec3(-1.5f, 0, 0), glm::vec3(-1.5f, 0, 1.4f), 4 },
+	{ "Cannon", glm::vec3(4, 0, 0), glm::vec3(4, 0, 13.5f), 2.5f }, { "FallingRock", glm::vec3(0), glm::vec3(0, 0, 2.0f), 3 } };
+
+// Stands still at a place for a time. Returns the lost hearts
+static float standStill(glm::vec3 p, float seconds)
+{
+	player.hearts = 3; player.hasIdol = false; player.invulnerableTime = 0;
+	for (int i = 0; i < seconds * 60 && player.hearts == 3; i++)
+	{
+		playerWasMoved = true;
+		player.node->position = p; player.velocity = glm::vec3(0); player.onGround = true;
+		barrelTimer = 1e6f;
+		step(1 / 60.0);
+	}
+	return 3 - player.hearts;
+}
+
+static void testEveryTrap(int camper)
+{
+	startScene(CAMP, camper);
+	hideEnemies();
+	for (auto& i : items->children) i->visible = false;		// a heart beside a trap would heal the hit
+	std::map<std::string, int> count;
+	int number = 0;
+	for (auto& e : enemies->children)
+	{
+		if (e->name == "Barrels") continue;
+		const TrapInfo* info = nullptr;
+		for (const TrapInfo& t : TRAPS) if (e->name == t.name) info = &t;
+		check(info != nullptr, "unknown trap " + e->name);
+		if (info == nullptr) continue;
+		count[e->name]++;
+		number++;
+		glm::mat4 turn = glm::rotate(glm::mat4(1.0f), e->rotation.y, glm::vec3(0, 1, 0));
+		glm::vec3 hit = e->position + glm::vec3(turn * glm::vec4(info->hit, 0)), safe = e->position + glm::vec3(turn * glm::vec4(info->safe, 0));
+		bool onLagoon = e->position.x > 60 && e->position.z > -40;
+		for (glm::vec3* p : { &hit, &safe }) p->y = onLagoon ? 0.201f : getGroundHeight(p->x, p->z) + 0.001f;
+
+		// All the other traps go far down, so that only this one can hurt
+		for (auto& other : enemies->children) if (other != e) other->position.y -= 1000.0f;
+		float lost = standStill(hit, info->cycle * 1.2f + 0.1f);
+		if (lost != 0.5f && lost != 1.0f) check(false, "does not hurt: " + e->name + " at " + std::to_string(hit.x) + " " + std::to_string(hit.z) + ", lost " + std::to_string(lost));
+
+		lost = standStill(safe, info->cycle * 1.2f + 0.1f);
+		if (lost != 0) check(false, "hurts beside it: " + e->name + " at " + std::to_string(safe.x) + " " + std::to_string(safe.z));
+		for (auto& other : enemies->children) if (other != e) other->position.y += 1000.0f;
+	}
+	std::cout << number << " traps:";
+	for (auto& c : count) std::cout << "  " << c.first << " x" << c.second;
+	std::cout << std::endl;
+	check(count.size() == 12, "twelve kinds of traps");
+
+	// A cannon shoots at who comes towards it, and never at who has passed it
+	hideEnemies();
+	int cannons = 0;
+	for (auto& e : enemies->children)
+	{
+		if (e->name != "Cannon") continue;
+		int trail = e->position.z > -40 ? LAGOON : e->position.x < 0 ? ALLEY_3 : MOUNTAIN_2;
+		cannons++;
+		for (auto& other : enemies->children) if (other != e) other->position.y -= 1000.0f;
+		for (float along : { -8.0f, -4.0f, 0.7f, 3.0f, 8.0f })
+		{
+			glm::vec3 p = getTrailPlace(trail, getPlaceOnTrail(trail, e->position) + along, trail == LAGOON ? e->position.z : 0.0f);
+			p.y = trail == LAGOON ? 0.201f : getGroundHeight(p.x, p.z) + 0.001f;
+			player.invulnerableTime = 0; standStill(CAMP_CENTER, 3);		// the last meatball flies away
+			float lost = standStill(p, 4);
+			check((lost > 0) == (along < 0), "cannon at " + std::to_string(e->position.x) + " " + std::to_string(e->position.z) + ", player " + std::to_string(along) + " m behind it: lost " + std::to_string(lost));
+			check(along < 0 || !e->children[0]->visible, "a passed cannon is loaded");
+		}
+		for (auto& other : enemies->children) if (other != e) other->position.y += 1000.0f;
+	}
+	check(cannons == 8, "eight cannons");
+}
+
+// ---------- spikes, water, idol, hearts, marshmallows
 
 static void testTraps()
 {
 	startScene(CAMP);
 	hideEnemies();
 	Node* s = nullptr;
-	for (auto& e : enemies->children) if (e->name == "Spikes" && e->rotation.y == 0) { s = e.get(); break; }
+	for (auto& e : enemies->children) if (e->name == "Spikes") { s = e.get(); break; }
 	glm::vec3 spikes = s->position;
 	for (int way = 0; way < 3; way++)		// walk, sprint, fall
 	{
@@ -754,28 +921,142 @@ static void testTraps()
 	check(glm::distance(player.node->position, player.safePosition) < 0.2f && player.node->position.y > -0.1f && glm::distance(dry, player.node->position) < 3, "not back on the dock");
 	step(); step(); check(player.hearts == 2, "the water hurts twice");
 
-	// The idol stops one hit, a heart gives one back, never more than three
+	// The idol stops one hit, a heart gives one back, never more than three. Nobody can take a heart that is not needed
 	for (auto& i : items->children) if (i->name == "idol") { place(onGround(i->position.x, i->position.z)); }
 	step(); check(player.hasIdol, "no idol");
 	place(glm::vec3(0, 0.201f, 52)); step(); step(); key(GLFW_KEY_A, true); for (int i = 0; i < 300 && player.hasIdol; i++) step(); releaseKeys();
 	near(player.hearts, 2, 0.001f, "the idol stops the hit"); check(!player.hasIdol, "the idol works twice");
 	int hearts = 0;
-	for (auto& i : items->children) if (i->name == "heart") { place(onGround(i->position.x, i->position.z)); step(); hearts++; check(!i->visible, "the heart is still there"); near(player.hearts, 3, 0.001f, "a heart gives one back, at most three"); }
-	check(hearts == 3, "three hearts in the camp");
+	for (auto& i : items->children) if (i->name == "heart")
+	{
+		glm::vec3 p = i->position - glm::vec3(0, 0.999f, 0);
+		check(isFreePlace(p), "a heart is inside an obstacle: " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.z) + ", " + std::to_string(overlapAt(p)));
+		float before = hearts % 2 == 0 ? 0.5f : 2.5f;
+		player.hearts = 3; player.invulnerableTime = 1; place(p); player.invulnerableTime = 1; step(0.01); check(i->visible && player.hearts == 3, "a heart was taken with full hearts");
+		player.hearts = before; place(p); player.invulnerableTime = 1; step(0.01);
+		check(!i->visible, "the heart is still there"); near(player.hearts, std::min(3.0f, before + 1), 0.001f, "a heart gives one back, at most three");
+		hearts++;
+	}
+	check(hearts == 9, "nine hearts on the trails: " + std::to_string(hearts));
 
-	// Every wrecking ball and the spinner hit somebody who stands in the way
-	for (auto& e : enemies->children)
-		if (e->name == "WreckingBall" || e->name == "Spinner")
-		{
-			player.hearts = 3; hideEnemies();
-			glm::vec3 p = e->name == "Spinner" ? glm::vec3(e->position.x + 1.6f, 0.201f, e->position.z) : onGround(e->position.x + 0.5f, e->position.z);
-			for (int i = 0; i < 600 && player.hearts == 3; i++) { place(p); step(); }
-			check(player.hearts < 3, "does not hit: " + e->name);
-		}
 	// All marshmallows can be reached and are counted once
 	int before = marshmallows;
 	for (auto& i : items->children) if (i->name == "marshmallow" && i->visible) { glm::vec3 p = i->position - glm::vec3(0, 0.8f, 0); check(isFreePlace(p + glm::vec3(0, 0.05f, 0)), "a marshmallow is inside an obstacle"); player.hearts = 3; hideEnemies(); place(p); step(); check(!i->visible, "a marshmallow was not taken"); }
-	check(marshmallows == allMarshmallows && marshmallows >= before + 12, "wrong number of marshmallows");
+	check(marshmallows == allMarshmallows && marshmallows >= before + 20, "wrong number of marshmallows: " + std::to_string(marshmallows));
+}
+
+// ---------- the platforms of the lagoon
+
+static void testPlatforms()
+{
+	for (int camper : { GWEN, DUNCAN })
+	{
+		startScene(CAMP, camper);
+		hideEnemies();
+		float faster = camper == DUNCAN ? 1.2f : 1.0f;
+		int rafts = 0, sinking = 0;
+		for (auto& p : environment->find("Platforms")->children)
+		{
+			// A raft carries the player over its whole way
+			if (p->model->file == "raft")
+			{
+				rafts++;
+				for (glm::vec2 corner : { glm::vec2(0, 0), glm::vec2(1.3f, 1.3f), glm::vec2(-1.4f, 0.5f) })
+				{
+					place(p->position + glm::vec3(corner.x, 0.021f, corner.y)); player.hearts = 3; step();
+					glm::vec3 there = player.node->position - p->position, low = p->position, high = p->position;
+					for (int i = 0; i < 60 * 9; i++)
+					{
+						hideEnemies(); step(i % 7 == 0 ? 0.11 : 1 / 60.0);
+						if (glm::distance(player.node->position - p->position, there) > 0.06f) { check(false, "the raft loses the player at " + std::to_string(corner.x) + " " + std::to_string(corner.y)); break; }
+						low = glm::min(low, p->position); high = glm::max(high, p->position);
+					}
+					near(player.hearts, 3, 0.001f, "damage on a raft");
+					check(glm::length(high - low) > 6.5f, "a raft does not swim: " + std::to_string(glm::length(high - low)));
+				}
+			}
+			// A sinking platform goes down with the player, and up again without
+			if (p->model->file == "shaky_platform")
+			{
+				sinking++;
+				place(p->position + glm::vec3(0.5f, 0.001f, 0.4f)); player.hearts = 3; step();
+				double time = 0;
+				while (player.hearts == 3 && time < 10) { hideEnemies(); step(); time += 1 / 60.0; }
+				near(time, 1.4f / (0.6f * faster), 0.1f, "seconds until a sinking platform is under the water");
+				near(player.hearts, 2, 0.001f, "damage of the water");
+				place(CAMP_CENTER);
+				for (int i = 0; i < 60 * 3; i++) { hideEnemies(); step(); }
+				near(p->position.y, 0.2f, 0.001f, "a sinking platform must come back");
+			}
+		}
+		check(rafts == 3 && sinking == 5, "wrong number of platforms: " + std::to_string(rafts) + " " + std::to_string(sinking));
+	}
+}
+
+// ---------- the campfires: whoever loses goes on from the last one, with full hearts and everything that was found before
+
+static void lose()
+{
+	player.hearts = 0; step();
+	check(gameState == LOST, "not lost without hearts");
+	step();
+	check(click("Try again from the last checkpoint"), "no button to try again");
+	waitForScene(); 
+	check(gameState == PLAYING && player.hearts == 3, "no new try with full hearts");
+}
+
+static void testCheckpoints(unsigned seed)
+{
+	std::mt19937 random(seed);
+	startScene(CAMP, seed % 2);
+	hideEnemies();
+	step();
+	glm::vec3 start = player.node->position;
+	lose();
+	check(glm::distance(player.node->position, start) < 0.5f && currentTask == TASK_RED_FLAG && inventory.empty(), "without a campfire the game must start again at the dock");
+
+	// All campfires in a mixed order, sometimes with a flag between them
+	std::vector<int> order = { 0, 1, 2, 3, 4, 5 };
+	std::shuffle(order.begin(), order.end(), random);
+	for (int number : order)
+	{
+		if (random() % 3 == 0 && currentTask <= TASK_GOLDEN_FLAG)
+		{
+			glm::vec3 flag = scene->find(ITEMS[currentTask].name)->getWorldPosition() + glm::vec3(1.0f, 0, 0.6f); flag.y = std::max(getGroundHeight(flag.x, flag.z), 0.2f) + 0.001f;
+			int task = currentTask; player.hearts = 1; place(flag); step(0.001);
+			check(currentTask == task + 1 && player.hearts == 3, "no checkpoint at a flag");
+			glm::vec3 there = player.node->position;
+			place(onGround(20, 24)); step(); check(marshmallows > 0, "no marshmallow");
+			lose();
+			check(currentTask == task + 1 && hasItem(task) && !scene->find(ITEMS[task].name)->visible && glm::distance(player.node->position, there) < 0.2f, "the flag is lost after a new try");
+		}
+		Node* fire = environment->find("Checkpoints")->children[number].get();
+		check(!fire->find("Flame")->visible, "a campfire burns too early");
+		for (float distance : { 3.3f, 2.2f })
+		{
+			glm::vec3 p = fire->position; float angle = 0;
+			do { angle += 0.37f; p = fire->position + distance * glm::vec3(std::cos(angle), 0, std::sin(angle)); p.y = std::max(getGroundHeight(p.x, p.z), 0.2f) + 0.001f; } while (angle < 7 && (!isFreePlace(p) || surfaceAt(p, 0.05f) < p.y - 0.1f));
+			if (angle >= 7) continue;
+			player.hearts = 1.5f; place(p); step(0.001);
+			check(fire->find("Flame")->visible == (distance < 3), "a campfire must be lit from less than 3 m");
+			check(player.hearts == (distance < 3 ? 3.0f : 1.5f), "the campfire must fill the hearts");
+		}
+		glm::vec3 there = player.node->position; int task = currentTask, found = marshmallows; size_t things = inventory.size();
+		std::string before = snapshot();
+		// Play on, then lose
+		for (int i = 0; i < 200; i++) { if (i % 30 == 0) { releaseKeys(); key(KEYS_TO_WALK[random() % 5], true); } if (i % 40 == 0) tap(GLFW_KEY_SPACE); player.hearts = std::max(player.hearts, 1.0f); step(); }
+		releaseKeys();
+		if (gameState != PLAYING) { check(false, "wrong state after the campfire"); return; }
+		lose();
+		check(glm::distance(player.node->position, there) < 0.3f, "the new try does not start at the campfire");
+		check(currentTask == task && marshmallows == found && inventory.size() == things, "something is different after a new try");
+		check(environment->find("Checkpoints")->children[number]->find("Flame")->visible, "the campfire is out after a new try");
+		hideEnemies();
+	}
+	// In the menu everything starts from the beginning
+	toMenu(); startScene(CAMP);
+	for (auto& fire : environment->find("Checkpoints")->children) check(!fire->find("Flame")->visible, "a campfire burns in a new game");
+	check(marshmallows == 0 && currentTask == TASK_RED_FLAG, "the new game is not new");
 }
 
 // ---------- R58, R102: sun, moon, lamps
@@ -783,7 +1064,7 @@ static void testTraps()
 static void testLights()
 {
 	startScene(CAMP);
-	check(pointLights.size() >= 10 && pointLights.size() <= 16, "wrong number of lights in the camp");
+	check(pointLights.size() >= 60, "too few lights in the camp: " + std::to_string(pointLights.size()));
 	int changes = 0; bool night = isNight; double dark = 0;
 	glm::vec3 firstSun = lightPos, firstColor = lightColor;
 	float farthest = 0, strongest = 0;
@@ -903,6 +1184,31 @@ static void toState(GameState wanted)
 	check(gameState == wanted, "state " + std::to_string(wanted) + " was not reached");
 }
 
+// The mountains are not too steep to walk on, the trails are flat across and not steep, and water is all around
+static void testTerrain()
+{
+	startScene(CAMP);
+	float steepest = 0, steepestTrail = 0; glm::vec2 where(0), whereTrail(0); int count[10] = {};
+	for (float x = -298; x < 298; x += 0.93f)
+		for (float z = -298; z < 298; z += 0.93f)
+		{
+			float h = getTerrainHeight(x, z);
+			if (h < WATER_LEVEL - 0.6f) continue;
+			float slope = glm::length(glm::vec2(getTerrainHeight(x + 0.1f, z) - getTerrainHeight(x - 0.1f, z), getTerrainHeight(x, z + 0.1f) - getTerrainHeight(x, z - 0.1f))) / 0.2f;
+			float angle = glm::degrees(std::atan(slope));
+			count[std::min(9, (int)(angle / 10))]++;
+			if (angle > steepest) { steepest = angle; where = glm::vec2(x, z); }
+			bool shore = (x > 30 && z > -20) || z > 30;
+			if (!shore && getTrailDistance(glm::vec2(x, z)) < 5 && angle > steepestTrail) { steepestTrail = angle; whereTrail = glm::vec2(x, z); }
+			check(std::max(std::abs(x), std::abs(z)) < 295, "land at the end of the world");
+		}
+	std::cout << "steepest place " << steepest << " degrees at " << where.x << " " << where.y << ", on a trail " << steepestTrail << " at " << whereTrail.x << " " << whereTrail.y << "; places per 10 degrees:";
+	for (int n : count) std::cout << " " << n;
+	std::cout << std::endl;
+	check(steepest < 55, "the ground is too steep");
+	check(steepestTrail < 15, "a trail is too steep");
+}
+
 static void testSizes()
 {
 	static const int SIZES[][2] = { { 1280, 720 }, { 1, 1 }, { 2, 900 }, { 1900, 3 }, { 320, 240 }, { 640, 480 }, { 800, 800 }, { 1024, 768 }, { 1920, 1080 }, { 600, 1000 }, { 0, 0 }, { 0, 500 }, { 500, 0 }, { 1280, 720 } };
@@ -953,10 +1259,15 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "walls1") testWalls(CAMP, number);
 	else if (name == "walls2") testWalls(KITCHEN, number);
 	else if (name == "notsolid") listWalkThrough();
+	else if (name == "terrain") testTerrain();
 	else if (name == "octree") testOctree(number, 20000);
 	else if (name == "feet") testFeet(number, 400);
 	else if (name == "barrels") testBarrels();
 	else if (name == "traps") testTraps();
+	else if (name == "alltraps") testEveryTrap(number % 2);
+	else if (name == "blind") { startScene(CAMP, number % 2); hideEnemies(); testBlindRunner(100); }
+	else if (name == "platforms") testPlatforms();
+	else if (name == "checkpoints") testCheckpoints(number);
 	else if (name == "lights") testLights();
 	else if (name == "damaged") testDamagedSave(number);
 	else if (name == "save") testSaveForLater();

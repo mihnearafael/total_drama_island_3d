@@ -1,6 +1,6 @@
 #pragma once
 
-// Chef rolls barrels on three tracks, one for each flag. Only the track of the current task is used
+// Chef rolls barrels down the trails. Only the tracks of the current task are used
 void createBarrels();
 void updateBarrels(float dt);
 

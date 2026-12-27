@@ -7,6 +7,9 @@ void findObstacles();
 
 float getGroundHeight(float x, float z);
 
+// Is there something under the feet that never moves?
+bool isOnStillGround(glm::vec3 position);
+
 // Moves a body one step and stops it at everything that is solid. position = the point between its feet
 void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt);
 

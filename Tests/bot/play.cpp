@@ -2,20 +2,22 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <iostream>
-#include <map>
 #include <queue>
 #include <set>
-#include "Enemies/barrels.hpp"
+#include "Enemies/traps.hpp"
 #include "Items/inventory.hpp"
 #include "Items/pickups.hpp"
-#include "Physics/physics.hpp"
 #include "Player/player.hpp"
+#include "Scene/trails.hpp"
 #include "Tasks/tasks.hpp"
+#include "pilot.hpp"
 #include "world.hpp"
 
 double frameTime = 1.0 / 60.0;
 bool taskWasChanged = false;
+int hits = 0;
 
 // ---------- the rules
 
@@ -44,7 +46,7 @@ static void checkBody(glm::vec3 p)
 	// Not inside of anything, and no way through a wall. Long frames are left out: there the way is not a straight line
 	static bool wasFree = true;
 	float overlap = overlapAt(p);
-	if (wasFree && !playerWasMoved) check(overlap < 0.021f, "the player is " + std::to_string(overlap) + " inside an obstacle" + where);
+	if (wasFree && !playerWasMoved) check(overlap < 0.021f, "the player is " + std::to_string(overlap) + " inside an obstacle" + where + ", before at " + std::to_string(old.x) + " " + std::to_string(old.y) + " " + std::to_string(old.z));
 	wasFree = overlap < 0.021f;
 	if (!playerWasMoved && glm::distance(old, p) < 0.5f)
 		for (float height : { 0.7f, 1.05f, 1.4f })
@@ -55,15 +57,19 @@ static void checkBody(glm::vec3 p)
 	// Nobody floats: whoever stands has the feet exactly on a surface
 	if (player.onGround && gameState == PLAYING)
 	{
-		float below = surfaceAt(p, 0.02f);
-		if (std::abs(p.y - below) < 0.01f) onSurface++;
+		// The traps move after the player. One step of a stomper is at most 4 cm up or 20 cm down
+		const float ABOVE = 0.045f;
+		bool onTrap = false;
+		for (auto& e : enemies->children) if (e->name == "Stomper" && glm::distance(glm::vec2(e->position.x, e->position.z), glm::vec2(p.x, p.z)) < 2.2f) onTrap = true;
+		float below = surfaceAt(p, ABOVE);
+		if (std::abs(p.y - below) < ABOVE || (onTrap && p.y - below < 0.21f)) onSurface++;
 		else
 		{
 			bool held = false;
 			for (int i = 0; i < 16; i++)
 			{
 				glm::vec3 foot = p + 0.151f * glm::vec3(std::cos(i * 0.3927f), 0, std::sin(i * 0.3927f));
-				if (std::abs(p.y - surfaceAt(foot, 0.02f)) < 0.02f) held = true;
+				if (std::abs(p.y - surfaceAt(foot, ABOVE)) < ABOVE) held = true;
 			}
 			if (held) onFoot++;
 			else
@@ -72,7 +78,12 @@ static void checkBody(glm::vec3 p)
 				float space = 1;
 				for (float height : { 0.7f, 1.05f, 1.4f }) space = std::min(space, spaceAround(p + glm::vec3(0, height, 0), 1));
 				wedged++;
-				if (space > 0.45f) check(false, "the player floats " + std::to_string(p.y - below) + " above the surface" + where);
+				// The arm of a spinner turns away from under the feet after they stood on it, so there it takes one more step to fall
+				static int inARow = 0; static float lastTime = 0;
+				inARow = simulatedTime - lastTime < 0.25 ? inARow + 1 : 1; lastTime = (float)simulatedTime;
+				bool onArm = false;
+				for (auto& e : enemies->children) if (e->name == "Spinner" && glm::distance(e->position, p) < 3.2f) onArm = true;
+				if (space > 0.45f && !(onArm && inARow < 3)) check(false, "the player floats " + std::to_string(p.y - below) + " above the surface" + where);
 			}
 		}
 	}
@@ -80,12 +91,13 @@ static void checkBody(glm::vec3 p)
 	// The camera must see the player from outside of everything
 	check(camera.position.y > getGroundHeight(camera.position.x, camera.position.z), "the camera is under the ground");
 	float space = spaceAround(camera.position, 0.3f);
-	if (space < 0.18f) check(false, "the camera is only " + std::to_string(space) + " away from something, player" + where);
+	if (space < 0.18f && overlap < 0.021f) check(false, "the camera is only " + std::to_string(space) + " away from something, player" + where);
 }
 
 void checkWorld()
 {
 	static bool worldIsOld = true;
+	static bool wasFlying = false;
 	if (gameState == LOADING) worldIsOld = playerWasMoved = true;
 	else if (worldIsOld && scene != nullptr && player.node != nullptr && gameState != MENU) { readWorld(); worldIsOld = false; }
 
@@ -98,13 +110,20 @@ void checkWorld()
 		glm::vec3 p = player.node->position;
 		check(isNumber(p) && isNumber(player.velocity), "the position of the player is not a number");
 		check(isNumber(camera.position) && isNumber(camera.viewDirection), "the camera is not a number");
-		check(glm::length(glm::vec2(p.x, p.z)) < 68.1f, "the player left the island");
+		bool isFlying = player.flightTime > 0;
+		check(std::max(std::abs(p.x), std::abs(p.z)) < 290.0f, "the player left the island");
 		check(p.y > getGroundHeight(p.x, p.z) - 0.01f, "the player is under the ground");
-		check(p.y < 40.0f, "the player flies away");
+		check(p.y > -1.21f, "the player is under the water");
+		check(isFlying || wasFlying || p.y < std::max(getGroundHeight(p.x, p.z), 0.2f) + 14.0f, "the player flies away");
+		check(!isFlying || player.flightTime <= 5.0f, "the flight is too long");
 		check(player.hearts <= 3.0f && player.hearts > -1.01f, "wrong number of hearts");
 		check(player.hearts > 0.0f || gameState != PLAYING, "plays without hearts");
 
-		checkBody(p);
+		// In the air over the island nothing can be in the way. After it the player stands in the camp
+		if (isFlying) playerWasMoved = true;
+		else if (wasFlying) { playerWasMoved = true; check(glm::distance(p, CAMP_CENTER) < 0.5f, "the flight does not end in the camp"); check(player.node->rotation.x == 0, "the player does not stand after the flight"); }
+		if (!isFlying) checkBody(p);
+		wasFlying = isFlying;
 
 		check(std::set<int>(inventory.begin(), inventory.end()).size() == inventory.size(), "an item is twice in the inventory");
 		check(heldItem == NO_ITEM || hasItem(heldItem), "holds an item that is not in the inventory");
@@ -123,17 +142,51 @@ void checkWorld()
 	lastState = gameState;
 }
 
+// What has probably hurt the player at this place
+static std::string getClosestEnemy(glm::vec3 p)
+{
+	std::string name = "water";
+	float closest = p.y < 0.1f && currentScene == CAMP ? 0.5f : 12.0f;
+	std::function<void(const Node&)> look = [&](const Node& n)
+	{
+		float distance = glm::distance(n.getWorldPosition(), p);
+		if (n.visible && n.model != nullptr && distance < closest) { closest = distance; name = n.name == "Part" ? n.parent->name : n.name; }
+		for (auto& c : n.children) if (n.visible) look(*c);
+	};
+	look(*enemies);
+	return name;
+}
+
+// To look at one frame in detail: SLOW=<number of the frame> prints every small step in it
+static void showSteps(double seconds)
+{
+	int steps = (int)std::ceil(std::min(seconds, 0.25) * 120);
+	std::cout << "frame " << frameCount + 1 << ", " << steps << " steps" << std::endl;
+	for (int i = 0; i < steps; i++)
+	{
+		float dt = (float)(std::min(seconds, 0.25) / steps);
+		gameTime += dt;
+		updatePlayer(dt);
+		glm::vec3 p = player.node->position;
+		std::cout << "  " << i << ": " << p.x << " " << p.y << " " << p.z << ", speed " << player.velocity.x << " " << player.velocity.y << " " << player.velocity.z << ", ground " << player.onGround << ", inside " << overlapAt(p) << std::endl;
+		updateTraps(dt);
+		for (auto& e : enemies->children) if (e->children.size() == 1 && glm::distance(e->position, p) < 4) std::cout << "      " << e->name << " at " << e->position.x << " " << e->position.y << " " << e->position.z << ", part at " << e->children[0]->position.x << " " << e->children[0]->position.y << std::endl;
+	}
+}
+
 void step(double seconds)
 {
 	float hearts = player.hearts;
 	glm::vec3 p = player.node != nullptr && gameState == PLAYING ? player.node->position : glm::vec3(0);
 	glm::vec3 v = player.velocity;
+	if (getenv("SLOW") && frameCount + 1 == atol(getenv("SLOW"))) showSteps(seconds);
 	frame(seconds);
 	checkWorld();
 	if (getenv("TRACE") && frameCount % 30 == 0)
-		std::cout << "    " << simulatedTime << " s, state " << gameState << ", at " << p.x << " " << p.y << " " << p.z << ", speed " << v.x << " " << v.y << " " << v.z << std::endl;
+		std::cout << "    " << simulatedTime << " s, state " << gameState << ", at " << p.x << " " << p.y << " " << p.z << ", speed " << v.x << " " << v.y << " " << v.z << ", hearts " << player.hearts << ", plans " << plansTried << ", steps " << simulatedSteps << std::endl;
+	hits += player.hearts < hearts;
 	if (getenv("VERBOSE") && player.hearts < hearts)
-		std::cout << "    hit: " << hearts << " -> " << player.hearts << " at " << p.x << " " << p.y << " " << p.z << ", speed " << v.x << " " << v.y << " " << v.z << ", task " << currentTask + 1 << std::endl;
+		std::cout << "    hit: " << hearts << " -> " << player.hearts << " by " << getClosestEnemy(p) << " at " << p.x << " " << p.y << " " << p.z << ", speed " << v.x << " " << v.y << " " << v.z << ", task " << currentTask + 1 << std::endl;
 }
 
 // ---------- finding the way: a grid of half a unit over the scene
@@ -263,62 +316,6 @@ static void steer(glm::vec3 direction)
 
 static void jump() { key(GLFW_KEY_SPACE, true); step(frameTime); key(GLFW_KEY_SPACE, false); }
 
-// Turns the camera to a place while standing still. Returns true when it looks there
-static bool lookAt(glm::vec3 goal)
-{
-	glm::vec3 way = goal - player.node->position; way.y = 0;
-	if (glm::length(way) < 0.1f) return true;
-	way = glm::normalize(way);
-	glm::vec3 front = glm::normalize(glm::vec3(camera.viewDirection.x, 0, camera.viewDirection.z));
-	float side = glm::dot(way, camera.right);
-	bool behind = glm::dot(way, front) < 0;
-	for (int k : { GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D }) setKey(k, false);
-	setKey(GLFW_KEY_RIGHT, side > 0.06f || (behind && side >= 0));
-	setKey(GLFW_KEY_LEFT, side < -0.06f || (behind && side < 0));
-	return !behind && std::abs(side) <= 0.06f;
-}
-
-// A barrel that will be here in less than 0.45 s
-static bool barrelComes()
-{
-	glm::vec3 p = player.node->position;
-	static std::map<const Node*, glm::vec3> old;
-	bool comes = false;
-	for (auto& e : enemies->children)
-	{
-		if (e->name.compare(0, 6, "Barrel") != 0 || !e->visible) { old.erase(e.get()); continue; }
-		if (old.count(e.get()))
-		{
-			glm::vec3 v = (e->position - old[e.get()]) / (float)frameTime - player.velocity;
-			glm::vec3 d = e->position - p;
-			v.y = d.y = 0;
-			float speed = glm::length(v);
-			if (speed > 0.5f && speed < 40)
-			{
-				float time = -glm::dot(d, v) / (speed * speed);		// when it is closest
-				float distance = glm::length(d + v * time);
-				if (time > 0 && time < 0.42f && distance < 1.15f && std::abs(e->position.y - p.y) < 1.5f) comes = true;
-			}
-		}
-		old[e.get()] = e->position;
-	}
-	return comes;
-}
-
-// Something swings or spins right in front of the player
-static bool mustWait()
-{
-	glm::vec3 p = player.node->position;
-	for (auto& e : enemies->children)
-		if (e->name == "WreckingBall")
-		{
-			glm::vec3 ball = glm::vec3(e->getWorldMatrix() * glm::vec4(0, -3.6f, 0, 1));
-			float before = std::abs(p.z - ball.z);
-			if (before < 2.4f && before > 1.0f && std::abs(ball.x - p.x) < 2.6f) return true;
-		}
-	return false;
-}
-
 bool walkTo(glm::vec3 goal, float closeEnough, double timeLimit)
 {
 	if (mapOfScene != currentScene) { makeMap(); plannedGoal = glm::ivec2(-1, -1); }
@@ -338,86 +335,12 @@ bool walkTo(glm::vec3 goal, float closeEnough, double timeLimit)
 		if (glm::distance(newPlace, chefPlace) > 0.4f) { chefPlace = newPlace; plannedGoal = glm::ivec2(-1, -1); }
 
 		if (glm::distance(p, lastPlace) > 0.5f) { lastPlace = p; lastMove = simulatedTime; }
-		bool wait = mustWait();
-		if (wait && simulatedTime - lastMove < 6) steer(glm::vec3(0));
-		else steer(nextPoint(p, goal) - p);
-
-		if (player.onGround && barrelComes()) jump();
-		else if (player.onGround && !wait && simulatedTime - lastMove > 1.0) { jump(); lastMove = simulatedTime; }
+		steer(nextPoint(p, goal) - p);
+		if (player.onGround && simulatedTime - lastMove > 1.0) { jump(); lastMove = simulatedTime; }
 		step(frameTime);
 	}
 	stopWalking();
 	return currentTask != startTask;
-}
-
-// ---------- the lagoon: from platform to platform
-
-static float armAngle(const Node& spinner, glm::vec3 p)		// how far the arm is from the player, in degrees
-{
-	glm::vec3 d = p - spinner.position;
-	float place = glm::degrees(std::atan2(-d.z, d.x));
-	float a = std::remainder(place - spinner.rotation.y, 180.0f);
-	return a;
-}
-
-// Runs from one platform to the next one and jumps at the edge
-static bool hop(glm::vec3 goal, double timeLimit)
-{
-	double end = simulatedTime + timeLimit;
-	int startTask = currentTask;
-	bool jumped = false, ready = false, sprints = false;
-	while (simulatedTime < end && gameState == PLAYING && currentTask == startTask)
-	{
-		glm::vec3 p = player.node->position;
-		glm::vec3 way = goal - p; way.y = 0;
-		float distance = glm::length(way);
-		if (distance < 0.25f && player.onGround) { stopWalking(); return true; }
-		if (p.x < 31 && goal.x > 36) return false;			// back on the shore
-		glm::vec3 ahead = p + glm::normalize(way) * 0.55f;
-		ahead.y = p.y - 0.4f;
-		bool groundAhead = getGroundHeight(ahead.x, ahead.z) > -0.55f;
-		groundAhead |= surfaceAt(glm::vec3(ahead.x, p.y, ahead.z), 0.1f) > p.y - 0.5f;
-
-		Node* spinner = enemies->find("Spinner");
-		float arm = armAngle(*spinner, p);
-		bool nearArm = glm::distance(p, spinner->position) < 3.1f && player.onGround && arm > 0 && arm < 25;
-
-		// Over the platform with the spinning arm: wait until it has just passed, then sprint
-		bool crossing = std::abs(p.x - 49.5f) < 3 && std::abs(goal.x - 49.5f) < 3 && (sprints || distance > 2);
-		glm::vec3 a = p - spinner->position, b = goal - spinner->position;
-		bool withTheArm = std::remainder(std::atan2(-b.z, b.x) - std::atan2(-a.z, a.x), 6.2832f) > 0;
-		if (!ready) { ready = lookAt(goal); if (ready && crossing) ready = withTheArm ? arm < -50 || arm > 25 : arm < -4 && arm > -30; }
-		else if (distance > 0.2f) { steer(way); setKey(GLFW_KEY_LEFT_SHIFT, crossing || (sprints && distance > 1)); sprints |= crossing; }
-		else steer(glm::vec3(0));
-		if (player.onGround && nearArm) jump();
-		else if (player.onGround && ready && !groundAhead) { jump(); jumped = true; }
-		else if (!player.onGround && jumped && player.canJumpAgain && player.velocity.y < -3 && distance > 1.5f) jump();
-		step(frameTime);
-	}
-	stopWalking();
-	return currentTask != startTask;
-}
-
-static const glm::vec3 STONES[] = { glm::vec3(33.3f, 0, 10), glm::vec3(38.5f, 0, 10), glm::vec3(43, 0, 7), glm::vec3(46.9f, 0, 6.4f), glm::vec3(52.1f, 0, 6.4f), glm::vec3(52.1f, 0, 11.6f), glm::vec3(55.5f, 0, 12.5f), glm::vec3(59.7f, 0, 10.3f) };
-
-static void crossLagoon(bool forward)
-{
-	int count = 8;
-	double end = simulatedTime + 120;
-	int startTask = currentTask;
-	while (simulatedTime < end && gameState == PLAYING && currentTask == startTask)
-	{
-		step(frameTime);
-		// start with the stone closest to the player
-		int best = 0;
-		for (int i = 1; i < count; i++)
-			if (glm::distance(glm::vec2(player.node->position.x, player.node->position.z), glm::vec2(STONES[i].x, STONES[i].z))
-				< glm::distance(glm::vec2(player.node->position.x, player.node->position.z), glm::vec2(STONES[best].x, STONES[best].z))) best = i;
-		if (!forward && best == 0) return;
-		int next = glm::clamp(best + (forward ? 1 : -1), 0, count - 1);
-		if (best == count - 1 && forward) next = best;
-		if (!hop(STONES[next], 12)) if (player.node->position.x < 35.0f) { if (!forward) return; walkTo(STONES[0], 0.5f, 40); }
-	}
 }
 
 // ---------- the tasks
@@ -435,18 +358,34 @@ static void useFromInventory(int item)
 
 static glm::vec3 placeOf(const std::string& name) { return scene->find(name)->getWorldPosition(); }
 
+// After a flag: to its catapult and back to the camp
+static void flyHome()
+{
+	Node* catapult = scene->find("Catapult " + std::to_string(currentTask));
+	glm::vec3 place = catapult->position;
+	double end = simulatedTime + 20;
+	while (simulatedTime < end && gameState == PLAYING && glm::distance(player.node->position, place) > 2.3f) { steer(place - player.node->position); step(frameTime); }
+	stopWalking();
+	if (gameState != PLAYING) return;
+	tap(GLFW_KEY_E); checkWorld();
+	check(player.flightTime > 0, "the catapult does not work");
+	while (player.flightTime > 0 && gameState == PLAYING) step(frameTime);
+}
+
 static void playCamp()
 {
+	glm::vec3 p = player.node->position;
+	if (currentTask > TASK_RED_FLAG && glm::distance(p, scene->find("Catapult " + std::to_string(currentTask))->position) < 12) { flyHome(); return; }
 	switch (currentTask)
 	{
-	case TASK_RED_FLAG: walkTo(placeOf("Red flag") + glm::vec3(0.9f, 0, 0), 0.2f, 120); break;
+	case TASK_RED_FLAG:
+		if (p.x < -17 || walkTo(glm::vec3(-20, 0, 10), 1, 100)) followWay(getAlleyWay(), 0.5f, 600);
+		break;
 	case TASK_BLUE_FLAG:
-		if (player.node->position.x < 33) walkTo(STONES[0], 0.5f, 150);
-		if (gameState == PLAYING && currentTask == TASK_BLUE_FLAG) crossLagoon(true);
+		if (p.x > 17 || walkTo(glm::vec3(20, 0, 10), 1, 100)) followWay(getLagoonWay(), 0.5f, 600);
 		break;
 	case TASK_GOLDEN_FLAG:
-		if (player.node->position.x > 35.0f) crossLagoon(false);
-		if (gameState == PLAYING) walkTo(placeOf("Golden flag") + glm::vec3(0, 0, 0.9f), 0.2f, 150);
+		if (p.z < -13 || walkTo(glm::vec3(0, 0, -16), 1, 100)) followWay(getMountainWay(), 0.5f, 600);
 		break;
 	case TASK_CABIN:
 		if (doorOpen) step(frameTime);
@@ -484,6 +423,37 @@ static void waitForLoading()
 	check(gameState != LOADING, "the loading never ends");
 }
 
+Result playTrial(int camper, int task, unsigned seed)
+{
+	Result result;
+	randomNumbers.seed(seed);
+	step();
+	check(click(camper == GWEN ? "Gwen (normal)" : "Duncan (hard, everything is 20% faster)") && click("Scene 1: Camp Wawanakwa"), "no scene button");
+	waitForLoading();
+	tap(GLFW_KEY_ENTER);
+	currentTask = task;
+	taskWasChanged = playerWasMoved = true;
+	player.node->position = CAMP_CENTER;
+	gameTime = seed % 60;		// the traps are somewhere else each time
+	step();
+
+	double start = simulatedTime;
+	while (result.problem.empty())
+	{
+		if (gameState == PLAYING) { step(frameTime); if (gameState == PLAYING) playCamp(); }
+		else if (gameState == LOST) { result.deaths++; stopWalking(); step(); check(click("Try again from the last checkpoint"), "no Try again button"); waitForLoading(); mapOfScene = 0; }
+		else result.problem = "unexpected state " + std::to_string(gameState);
+		if (currentTask == task + 1 && player.flightTime <= 0 && glm::distance(player.node->position, CAMP_CENTER) < 5) break;
+		if (simulatedTime - start > 900) result.problem = "no end after 900 s";
+		if (result.deaths > 60) result.problem = "too many deaths";
+	}
+	stopWalking();
+	releaseKeys();
+	result.won = result.problem.empty();
+	result.seconds = simulatedTime - start;
+	return result;
+}
+
 Result playGame(int camper, int firstScene, unsigned seed)
 {
 	Result result;
@@ -505,7 +475,7 @@ Result playGame(int camper, int firstScene, unsigned seed)
 		case LOADING: waitForLoading(); mapOfScene = 0; break;
 		case STORY: step(); tap(GLFW_KEY_ENTER); break;
 		case PLAYING: step(frameTime); if (gameState != PLAYING) break; if (currentScene == CAMP) playCamp(); else playKitchen(seed); break;
-		case LOST: result.deaths++; stopWalking(); step(); check(click("Try again"), "no Try again button"); lastProgress = simulatedTime; break;
+		case LOST: result.deaths++; stopWalking(); step(); check(click("Try again from the last checkpoint"), "no Try again button"); lastProgress = simulatedTime; break;
 		default: result.problem = "unexpected state " + std::to_string(gameState); break;
 		}
 		if (currentTask != lastTask)

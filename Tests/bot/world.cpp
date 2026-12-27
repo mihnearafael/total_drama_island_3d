@@ -6,7 +6,7 @@
 #include "Scene/scene.hpp"
 
 static const float CELL = 2.0f;
-static const int SIZE = 260;
+static const int SIZE = 330;
 static std::vector<Triangle> still;
 static std::vector<const Node*> moving;
 static std::vector<std::vector<int>> cells;

@@ -181,7 +181,7 @@ void updateChef(float dt)
 	glm::vec3 place = player.node->position;
 	bool isClose = place.y < LADLE_HEIGHT && getGroundDistance(chef->position, place) < TOUCH_DISTANCE;
 
-	if (isClose && !waitsForRecipe && player.invulnerableTime <= 0.0f)
+	if (isClose && !waitsForRecipe && canBeHurt())
 	{
 		hurtPlayer(0.5f);
 		chefWaitTime = WAIT_TIME;

@@ -131,6 +131,7 @@ void buildKitchen()
 	ambientColor = glm::vec3(0.42f, 0.40f, 0.38f);
 	skyColor = glm::vec3(0.10f, 0.08f, 0.07f);
 	isNight = false;
+	fireStrength = 1.0f;
 
 	for (int i = 0; i < 5; i++)
 	{

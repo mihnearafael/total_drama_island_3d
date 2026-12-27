@@ -2,70 +2,76 @@
 
 #include <algorithm>
 #include <cmath>
-#include <string>
+#include <iterator>
 
 #include "../Game/game.hpp"
 #include "../Player/player.hpp"
 #include "../Scene/scene.hpp"
 #include "../Scene/terrain.hpp"
+#include "../Scene/trails.hpp"
 #include "../Tasks/tasks.hpp"
 
 static const float BARREL_RADIUS = 0.4f;
-static const int BARREL_COUNT = 20;			// barrels are used again after they reach the end
+static const int BARREL_COUNT = 14;			// on each track. They are used again after they reach the end
+static const int BARRELS_IN_ROW = 2;
+static const float LANES[] = { -4.0f, -1.5f, 1.5f, 4.0f };
+static const float CLOSE = 3.0f;			// farther barrels cannot touch the player
 
-// A straight road. The barrels leave from 4 lanes around the start point
+// The barrels leave from a stage and break at a hurdle made of logs
 struct Track
 {
-	glm::vec3 start;
-	glm::vec3 direction;
-	float length;
-	float speed;
-	float interval;			// seconds between two rows
-	int barrelsInRow;
+	int task;
+	int trail;
+	float stage, hurdle;		// meters from the start of the trail
+};
+
+static const Track TRACKS[] =
+{
+	{ TASK_RED_FLAG, ALLEY_1, 46.0f, 6.0f }, { TASK_RED_FLAG, ALLEY_1, 85.0f, 51.0f },
+	{ TASK_BLUE_FLAG, LAGOON_PATH, 16.0f, 1.0f },
+	{ TASK_GOLDEN_FLAG, MOUNTAIN_3, 76.0f, 8.0f }
 };
 
 // The three stages of the 2D game: each one is faster than the one before
-static const Track TRACKS[] =
-{
-	{ glm::vec3(-61.0f, 0.0f, 10.0f), glm::vec3(1.0f, 0.0f, 0.0f), 43.0f, 3.75f, 3.0f, 2 },		// Barrel Alley
-	{ glm::vec3(35.0f, 0.0f, 10.0f), glm::vec3(-1.0f, 0.0f, 0.0f), 18.0f, 4.75f, 2.5f, 2 },		// path to the lagoon
-	{ glm::vec3(0.0f, 0.0f, -60.0f), glm::vec3(0.0f, 0.0f, 1.0f), 47.0f, 5.75f, 2.0f, 2 }		// mountain
-};
-static const float LANES[] = { -4.0f, -1.5f, 1.5f, 4.0f };
+static const float SPEEDS[] = { 3.75f, 4.75f, 5.75f };
+static const float INTERVALS[] = { 3.0f, 2.5f, 2.0f };		// seconds between two rows
 
 float barrelTimer = 0.0f;
+static Node* barrels[std::size(TRACKS)];		// one group of barrels for each track
 
 void createBarrels()
 {
 	barrelTimer = 2.0f;		// the first barrels come after 2 seconds, like in the 2D game
 
-	for (int i = 1; i <= BARREL_COUNT; i++)
-		addObject(enemies, "Barrel_" + std::to_string(i), "barrel", "camp", glm::vec3(0.0f))->visible = false;
-}
+	for (size_t i = 0; i < std::size(TRACKS); i++)
+	{
+		const Track& track = TRACKS[i];
+		addOnTrail(environment, "Stage", "barrel_stage", track.trail, track.stage, 0.0f);
+		addOnTrail(environment, "Hurdle", "hurdle", track.trail, track.hurdle, 0.0f);
 
-static bool isBarrel(const Node& node)
-{
-	return node.name.compare(0, 6, "Barrel") == 0;
+		barrels[i] = enemies->addChild("Barrels");
+		for (int j = 0; j < BARREL_COUNT; j++)
+			addObject(barrels[i], "Barrel", "barrel", "camp", glm::vec3(0.0f))->visible = false;
+	}
 }
 
 void stopBarrels()
 {
-	for (std::unique_ptr<Node>& enemy : enemies->children)
-		if (isBarrel(*enemy))
-			enemy->visible = false;
+	for (Node* group : barrels)
+		for (std::unique_ptr<Node>& barrel : group->children)
+			barrel->visible = false;
 }
 
-// Puts an unused barrel at the start of a lane
-static void addBarrel(const Track& track, float lane)
+// Puts an unused barrel in front of the stage
+static void addBarrel(const Track& track, Node& group, float lane)
 {
-	for (std::unique_ptr<Node>& enemy : enemies->children)
+	for (std::unique_ptr<Node>& barrel : group.children)
 	{
-		if (isBarrel(*enemy) && !enemy->visible)
+		if (!barrel->visible)
 		{
-			glm::vec3 side(track.direction.z, 0.0f, track.direction.x);		// perpendicular to the road
-			enemy->position = track.start + side * lane;
-			enemy->rotation = glm::vec3(0.0f, glm::degrees(std::atan2(track.direction.z, -track.direction.x)), 0.0f);
-			enemy->visible = true;
+			barrel->position = getTrailPlace(track.trail, track.stage - 1.0f, lane);
+			barrel->rotation = glm::vec3(0.0f, getTrailTurn(track.trail) + 90.0f, 0.0f);
+			barrel->visible = true;
 			return;
 		}
 	}
@@ -76,7 +82,7 @@ static void addBarrel(const Track& track, float lane)
 static void checkHit(Node& barrel, glm::vec3 velocity)
 {
 	glm::vec3 place;
-	if (player.invulnerableTime > 0.0f || !touchesObject(player.node->position, barrel, place))
+	if (!canBeHurt() || glm::distance(barrel.position, player.node->position) > CLOSE || !touchesObject(player.node->position, barrel, place))
 		return;
 
 	glm::vec3 difference = velocity - player.velocity;
@@ -85,17 +91,42 @@ static void checkHit(Node& barrel, glm::vec3 velocity)
 }
 
 // Lab 5: complex animation, the barrel moves forward and turns around its own axis at the same time
-static void rollBarrel(Node& barrel, const Track& track, float speed, float dt)
+static void rollBarrel(Node& barrel, glm::vec3 velocity, float dt)
 {
-	float distance = speed * dt;
-	barrel.position += track.direction * distance;
+	barrel.position += velocity * dt;
 	barrel.position.y = getTerrainHeight(barrel.position.x, barrel.position.z) + BARREL_RADIUS;
 
 	// A wheel that rolls over a distance d turns by d / r radians
-	barrel.rotation.z = std::fmod(barrel.rotation.z + glm::degrees(distance / BARREL_RADIUS), 360.0f);
+	barrel.rotation.z = std::fmod(barrel.rotation.z + glm::degrees(glm::length(velocity) * dt / BARREL_RADIUS), 360.0f);
+}
 
-	if (glm::dot(barrel.position - track.start, track.direction) > track.length)
-		barrel.visible = false;
+static void updateTrack(const Track& track, Node& group, bool addRow, float dt)
+{
+	if (addRow)
+	{
+		// Mixed lanes, so the row is different every time
+		float lanes[] = { LANES[0], LANES[1], LANES[2], LANES[3] };
+		std::shuffle(std::begin(lanes), std::end(lanes), randomNumbers);
+		for (int i = 0; i < BARRELS_IN_ROW; i++)
+			addBarrel(track, group, lanes[i]);
+	}
+
+	glm::vec3 end = getTrailPlace(track.trail, track.hurdle + 1.0f, 0.0f);
+	glm::vec3 way = end - getTrailPlace(track.trail, track.stage, 0.0f);
+	glm::vec3 velocity = glm::normalize(glm::vec3(way.x, 0.0f, way.z)) * SPEEDS[track.task] * getDifficulty();
+
+	for (std::unique_ptr<Node>& barrel : group.children)
+	{
+		if (barrel->visible)
+		{
+			rollBarrel(*barrel, velocity, dt);
+			checkHit(*barrel, velocity);
+
+			// The dot product is positive when the barrel is behind the end
+			if (glm::dot(barrel->position - end, velocity) > 0.0f)
+				barrel->visible = false;
+		}
+	}
 }
 
 void updateBarrels(float dt)
@@ -103,27 +134,12 @@ void updateBarrels(float dt)
 	if (currentTask > TASK_GOLDEN_FLAG)
 		return;
 
-	const Track& track = TRACKS[currentTask];
-	float speed = track.speed * getDifficulty();
-
 	barrelTimer -= dt;
-	if (barrelTimer <= 0.0f)
-	{
-		barrelTimer = character == DUNCAN ? track.interval * 0.8f : track.interval;
+	bool addRow = barrelTimer <= 0.0f;
+	if (addRow)
+		barrelTimer = INTERVALS[currentTask] * (character == DUNCAN ? 0.8f : 1.0f);
 
-		// Mixed lanes, so the row is different every time
-		float lanes[] = { LANES[0], LANES[1], LANES[2], LANES[3] };
-		std::shuffle(std::begin(lanes), std::end(lanes), randomNumbers);
-		for (int i = 0; i < track.barrelsInRow; i++)
-			addBarrel(track, lanes[i]);
-	}
-
-	for (std::unique_ptr<Node>& enemy : enemies->children)
-	{
-		if (isBarrel(*enemy) && enemy->visible)
-		{
-			rollBarrel(*enemy, track, speed, dt);
-			checkHit(*enemy, track.direction * speed);
-		}
-	}
+	for (size_t i = 0; i < std::size(TRACKS); i++)
+		if (TRACKS[i].task == currentTask)
+			updateTrack(TRACKS[i], *barrels[i], addRow, dt);
 }

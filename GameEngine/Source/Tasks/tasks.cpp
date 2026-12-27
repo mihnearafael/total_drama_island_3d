@@ -7,6 +7,7 @@
 #include "../Game/game.hpp"
 #include "../Items/inventory.hpp"
 #include "../Player/player.hpp"
+#include "../Save/save.hpp"
 #include "../Scene/scene.hpp"
 
 // The effects of the tasks only work near these distances
@@ -14,6 +15,8 @@ static const float FLAG_DISTANCE = 1.25f;
 static const float TAKE_DISTANCE = 1.9f;
 static const float DOOR_DISTANCE = 2.6f;
 static const float TABLE_DISTANCE = 3.0f;
+static const float CATAPULT_DISTANCE = 2.8f;
+static const float CAMPFIRE_DISTANCE = 3.0f;
 
 static const float DOOR_ANGLE = -110.0f;	// degrees, when it is open
 static const float DOOR_SPEED = 80.0f;		// degrees in a second
@@ -66,11 +69,11 @@ std::string getTaskText()
 	switch (currentTask)
 	{
 	case TASK_RED_FLAG:
-		return "Go west, to Barrel Alley. Dodge or jump over the barrels and touch the flag of the Killer Bass.";
+		return "Go west, to Barrel Alley. Dodge the barrels and everything that Chef has built behind them, and touch the flag of the Killer Bass.";
 	case TASK_BLUE_FLAG:
-		return "Go east, to the lagoon. Jump from platform to platform and touch the flag of the Screaming Gophers.";
+		return "Go east, to the lagoon. Jump from platform to platform, not into the water, and touch the flag of the Screaming Gophers.";
 	case TASK_GOLDEN_FLAG:
-		return "Climb the mountain in the north. Beware of the fast barrels, the spikes and the wrecking balls.";
+		return "Climb the mountain in the north. Falling rocks, fire, wrecking balls, and the fastest barrels guard the golden flag at the top.";
 	case TASK_CABIN:
 		if (!hasItem(KEY) && !doorOpen)
 			return "The key is beside the totem pole, in the middle of the camp. Take it with E.";
@@ -123,11 +126,19 @@ static bool isAtTable()
 	return currentTask == TASK_RECIPE && isNear(scene->find("Table"), TABLE_DISTANCE);
 }
 
+// The catapult of a flag works after its flag was taken
+static bool isAtCatapult()
+{
+	return player.flightTime <= 0.0f && isNear(scene->find("Catapult " + std::to_string(currentTask)), CATAPULT_DISTANCE);
+}
+
 std::string getHint()
 {
 	int item = getItemInReach();
 	if (item != NO_ITEM)
 		return std::string("E: take the ") + ITEMS[item].name;
+	if (isAtCatapult())
+		return "E: let the catapult throw you back to the camp";
 	if (isAtDoor() && hasItem(KEY))
 		return heldItem == KEY ? "E: use the key" : "Open the inventory (I) and use the key";
 	if (isAtTable() && heldItem >= TOMATO && heldItem <= CARROT)
@@ -164,16 +175,16 @@ static void finishTask()
 	{
 	case TASK_BLUE_FLAG:
 		stopBarrels();
-		showMessage("Chris", "The red flag! Not bad at all. The blue one is waiting for you out in the lagoon.");
+		showMessage("Chris", "The red flag! Not bad at all. The catapult throws you back to the camp, and the blue flag waits in the lagoon.");
 		break;
 	case TASK_GOLDEN_FLAG:
 		stopBarrels();
-		showMessage("Chris", "You are not even wet! The golden flag is on the mountain. Chef is already up there with his fastest barrels.");
+		showMessage("Chris", "You are not even wet! Take the catapult. The golden flag is on the mountain, with Chef and his fastest barrels.");
 		break;
 	case TASK_CABIN:
 		stopBarrels();
 		scene->find(ITEMS[KEY].name)->visible = true;
-		showMessage("Chris", "All three flags! A deal is a deal: the key to Chef's cabin is now beside the totem pole.");
+		showMessage("Chris", "All three flags! A deal is a deal: the key to Chef's cabin is now beside the totem pole. One last flight!");
 		break;
 	case TASK_RECIPE:
 		showMessage("Chef", "So you found them all. That is not enough! Put them on my table, exactly in the order of my recipe.");
@@ -195,6 +206,10 @@ void interact()
 			showMessage("Chris", "You have the key! Chef's cabin is east of the campfire.");
 		else if (countIngredients() == 5)
 			finishTask();
+	}
+	else if (isAtCatapult())
+	{
+		throwPlayer();
 	}
 	else if (heldItem != NO_ITEM && (isAtDoor() || isAtTable()))
 	{
@@ -253,6 +268,28 @@ void useItem(int item)
 	}
 }
 
+// Fills the hearts and remembers this moment. A player who loses goes on from here
+static void reachCheckpoint()
+{
+	player.hearts = 3.0f;
+	saveCheckpoint();
+}
+
+// The first visit lights a campfire
+static void updateCampfires()
+{
+	for (std::unique_ptr<Node>& campfire : environment->find("Checkpoints")->children)
+	{
+		Node* flame = campfire->find("Flame");
+		if (!flame->visible && isNear(campfire.get(), CAMPFIRE_DISTANCE))
+		{
+			flame->visible = true;
+			showMessage("Chris", "A campfire! Your hearts are full again. If you lose, you go on from here.");
+			reachCheckpoint();
+		}
+	}
+}
+
 void updateTasks(float dt)
 {
 	// A flag is taken by touching it, like in the 2D game
@@ -260,7 +297,11 @@ void updateTasks(float dt)
 	{
 		takeItem(currentTask);
 		finishTask();
+		reachCheckpoint();
 	}
+
+	if (currentScene == CAMP)
+		updateCampfires();
 
 	// The door turns around its hinges. When it is open, the second scene starts to load
 	if (currentTask == TASK_CABIN && doorOpen)

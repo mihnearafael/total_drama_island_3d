@@ -17,7 +17,7 @@ static const int KEYS[] = { GLFW_KEY_W, GLFW_KEY_W, GLFW_KEY_W, GLFW_KEY_A, GLFW
 	GLFW_KEY_TAB, GLFW_KEY_Q, GLFW_KEY_0, GLFW_KEY_F1, GLFW_KEY_KP_5, GLFW_KEY_LEFT_CONTROL, GLFW_KEY_UNKNOWN, GLFW_KEY_WORLD_2, GLFW_KEY_MENU };
 
 static const char* BUTTONS[] = { "Gwen (normal)", "Duncan (hard, everything is 20% faster)", "Scene 1: Camp Wawanakwa", "Scene 2: Chef's kitchen", "Load game", "Save game",
-	"Let's go! (Enter)", "Inventory (I)", "Close (I)", "Hold", "Put away", "Use", "Continue", "Main menu", "Main menu (Enter)", "Try again", "Scene",
+	"Let's go! (Enter)", "Inventory (I)", "Close (I)", "Hold", "Put away", "Use", "Continue", "Main menu", "Main menu (Enter)", "Try again from the last checkpoint", "Scene",
 	"##Red flag", "##Blue flag", "##Golden flag", "##Key", "##Tomato", "##Cheese", "##Fish", "##Egg", "##Carrot" };
 
 static std::string readFile(const char* name)
@@ -47,7 +47,6 @@ static void visit(std::mt19937& random)
 	p.x += (int)(random() % 5) - 2.0f;
 	p.z += (int)(random() % 5) - 2.0f;
 	if (currentScene == KITCHEN) { p.x = glm::clamp(p.x, -11.4f, 11.4f); p.z = glm::clamp(p.z, -8.4f, 8.4f); }
-	else if (glm::length(glm::vec2(p.x, p.z)) > 66) return;
 
 	// Only free places on the ground are allowed: a real player could not be anywhere else
 	p.y = getGroundHeight(p.x, p.z) + 0.01f;

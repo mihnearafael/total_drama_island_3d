@@ -172,7 +172,8 @@ static void drawStory()
 			"You survived my obstacle races on the beach and earned immunity. The flags you found there only decide how soft your bed is tonight. "
 			"Now the final competition begins!\n\n"
 			"I have hidden three special flags in different parts of the island, and Chef is rolling his barrels again. "
-			"Bring me all three, and I will show you the key to Chef's cabin. He is waiting inside with one last surprise.\n\n"
+			"The trails are long, and he has built traps everywhere. Rest at the campfires, they fill your hearts.\n\n"
+			"Bring me all three flags, and I will show you the key to Chef's cabin. He is waiting inside with one last surprise.\n\n"
 			"Win, and you are the Total Drama Island Champion. Lose your three hearts, and the Boat of Losers takes you home!");
 	}
 	else
@@ -401,8 +402,8 @@ static void drawLostWindow()
 	beginWindow("Lost", 0.5f, 0.5f, 620.0f);
 	showTitle("ELIMINATED!", 44.0f);
 	ImGui::TextWrapped("You have no hearts left. The Boat of Losers is waiting for you at the dock.");
-	if (wideButton("Try again"))
-		startNewGame(currentScene);
+	if (wideButton("Try again from the last checkpoint"))
+		loadCheckpoint();
 	if (wideButton("Load game"))
 		loadGame();
 	if (wideButton("Main menu (Enter)"))

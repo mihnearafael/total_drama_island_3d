@@ -16,12 +16,12 @@ static const float STEP_HEIGHT = 0.3f;		// lower things are climbed without a ju
 static const float FOOT_LENGTH = 0.15f;
 static const float STEEP_NORMAL = 0.57f;	// if the normal of a surface points up less than this (over 55 degrees), nobody can stand on it
 static const float SMALL_OVERLAP = 0.02f;	// so small that nobody can see it
-static const float ISLAND_RADIUS = 68.0f;	// here the mountains are too steep to go on
+static const float LONGEST_PUSH = 0.2f;		// how far a moving object can push the body in one step
 
 // The body is made of three balls. These are the heights of their centers: the lowest ball ends where a step ends, the highest at the top of the head
 static const float BALLS[] = { 0.7f, 1.05f, 1.4f };
 
-static const Box WORLD = { glm::vec3(-256.0f), glm::vec3(256.0f) };
+static const Box WORLD = { glm::vec3(-320.0f), glm::vec3(320.0f) };
 
 static std::unique_ptr<Octree> octree;				// the triangles of everything that stands still
 static std::vector<const Node*> movingObjects;		// the triangles of these are different in every step
@@ -139,6 +139,13 @@ static float getSurface(float x, float z, float limit, const std::vector<Triangl
 	return surface;
 }
 
+bool isOnStillGround(glm::vec3 position)
+{
+	std::vector<Triangle> triangles;
+	octree->find(getBodyBox(position), triangles);
+	return getSurface(position.x, position.z, position.y + 0.1f, triangles) > position.y - 0.1f;
+}
+
 // The surface under the middle of the body. At an edge or over a small gap one foot is enough, but a foot does not lift the body
 static float getFloor(glm::vec3 position, float oldHeight, const std::vector<Triangle>& triangles)
 {
@@ -173,11 +180,12 @@ static float getCeiling(glm::vec3 position, const std::vector<Triangle>& triangl
 // Moves the body to a new place, or next to it if something solid is in the way. Returns false if there is no room
 static bool goTo(glm::vec3 place, glm::vec3& position, glm::vec3& velocity, bool& onGround, const std::vector<Triangle>& triangles)
 {
-	// The border of the island is a circle
-	if (glm::length(glm::vec2(place.x, place.z)) > ISLAND_RADIUS)
-		return false;
-
+	// Only the triangles close to the body are known, so nothing can push it farther than a little
+	glm::vec3 wanted = place;
 	pushOut(place, triangles);
+	float push = glm::distance(place, wanted);
+	if (push > LONGEST_PUSH)
+		place = wanted + (place - wanted) * (LONGEST_PUSH / push);
 
 	// The head stops at the ceiling
 	float highest = getCeiling(place, triangles) - BODY_HEIGHT - 0.001f;

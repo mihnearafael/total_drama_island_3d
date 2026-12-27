@@ -67,24 +67,25 @@ bool loadNextModel()
 	Model* model = neededModels[readyModels];
 	readyModels++;
 
-	// The loader of the engine stops the program if a file is missing, so check first
-	std::string path = "Resources/Models/" + model->file + ".obj";
-	if (!std::filesystem::exists(path))
-	{
-		std::cout << "Missing model: " << path << std::endl;
-		return true;
-	}
-
 	std::vector<Texture> textures;
 	std::istringstream names(model->textures);
 	std::string name;
 	while (names >> name)
 		textures.push_back({ getTexture(name), "texture_diffuse" });
 
-	ObjLoader loader;
-	model->mesh = std::make_unique<Mesh>(loader.loadObj(path, textures));
-	for (const Vertex& vertex : model->mesh->vertices)
-		model->radius = std::max(model->radius, glm::length(vertex.pos));
+	// The ground is not read from a file. The game has calculated its mesh, so it only needs its textures.
+	// The loader of the engine stops the program if a file is missing, so check first
+	std::string path = "Resources/Models/" + model->file + ".obj";
+	if (model->mesh != nullptr)
+		model->mesh->setTextures(textures);
+	else if (std::filesystem::exists(path))
+		model->mesh = std::make_unique<Mesh>(ObjLoader().loadObj(path, textures));
+	else
+		std::cout << "Missing model: " << path << std::endl;
+
+	if (model->mesh != nullptr)
+		for (const Vertex& vertex : model->mesh->vertices)
+			model->radius = std::max(model->radius, glm::length(vertex.pos));
 	return true;
 }
 

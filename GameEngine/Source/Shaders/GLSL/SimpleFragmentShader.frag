@@ -54,6 +54,16 @@ float attenuation(float d)
 	return 1.0f / (1.0f + 0.1f * d + 0.05f * d * d);
 }
 
+// The rock of the mountains. Seen from above, the texture would be stretched on steep slopes,
+// so it is also projected from two sides. The direction of the normal decides which projection counts most
+vec3 getRock(vec3 normal)
+{
+	vec3 part = pow(abs(normal), vec3(4.0f));
+	return (texture(texture_diffuse3, fragPos.zy / 4.0f).rgb * part.x
+		+ texture(texture_diffuse3, fragPos.xz / 4.0f).rgb * part.y
+		+ texture(texture_diffuse3, fragPos.xy / 4.0f).rgb * part.z) / (part.x + part.y + part.z);
+}
+
 void main()
 {
 	vec3 normal = normalize(norm);
@@ -78,9 +88,9 @@ void main()
 	// Lab 7: textures mixed together. Only the mountains use more than the first one
 	vec3 objectColor = texture(texture_diffuse1, textureCoord).rgb * textureWeights.x
 		+ texture(texture_diffuse2, textureCoord).rgb * textureWeights.y
-		+ texture(texture_diffuse3, textureCoord).rgb * textureWeights.z;
+		+ getRock(normal) * textureWeights.z;
 
 	// Far away everything fades into the sky
-	float fog = smoothstep(90.0f, 230.0f, distance(viewPos, fragPos));
+	float fog = smoothstep(150.0f, 420.0f, distance(viewPos, fragPos));
 	fragColor = vec4(mix(light * objectColor * color, skyColor, fog), 1.0f);
 }

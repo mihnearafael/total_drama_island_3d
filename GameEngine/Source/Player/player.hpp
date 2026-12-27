@@ -14,6 +14,8 @@ struct Player
 	float hearts = 3.0f;
 	float invulnerableTime = 0.0f;		// seconds in which nothing can hurt the player
 	bool hasIdol = false;				// the immunity idol stops the next hit
+	float flightTime = 0.0f;			// seconds until a player who was thrown by a catapult lands
+	glm::vec3 flightStart{ 0.0f };
 	float stepPhase = 0.0f;				// where the walking animation is
 };
 
@@ -27,5 +29,9 @@ void jumpPlayer();
 // A fast hit costs a whole heart, a slow one half a heart
 float getDamage(float impactSpeed);
 void hurtPlayer(float damage);
+bool canBeHurt();
+
+// A catapult throws the player over the island, back to the camp
+void throwPlayer();
 
 glm::vec3 getPlayerCenter();

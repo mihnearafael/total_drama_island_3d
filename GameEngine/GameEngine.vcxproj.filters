@@ -134,6 +134,9 @@
     <ClCompile Include="Source\Scene\node.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Scene\platforms.cpp">
+      <Filter>Source\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Scene\resources.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
@@ -141,6 +144,9 @@
       <Filter>Source\Scene</Filter>
     </ClCompile>
     <ClCompile Include="Source\Scene\terrain.cpp">
+      <Filter>Source\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scene\trails.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
     <ClCompile Include="Source\Shaders\shader.cpp">
@@ -247,6 +253,9 @@
     <ClInclude Include="Source\Scene\node.hpp">
       <Filter>Source\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Scene\platforms.hpp">
+      <Filter>Source\Scene</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Scene\resources.hpp">
       <Filter>Source\Scene</Filter>
     </ClInclude>
@@ -254,6 +263,9 @@
       <Filter>Source\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scene\terrain.hpp">
+      <Filter>Source\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\trails.hpp">
       <Filter>Source\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Shaders\shader.hpp">

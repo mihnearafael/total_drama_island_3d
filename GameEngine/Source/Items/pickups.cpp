@@ -45,7 +45,8 @@ void updatePickups()
 {
 	for (std::unique_ptr<Node>& item : items->children)
 	{
-		bool isPickup = item->name == "marshmallow" || item->name == "heart" || item->name == "idol";
+		// A heart waits until it is needed
+		bool isPickup = item->name == "marshmallow" || item->name == "idol" || (item->name == "heart" && player.hearts < MAX_HEARTS);
 
 		if (isPickup && item->visible && glm::distance(getPlayerCenter(), item->position) < TOUCH_DISTANCE)
 		{

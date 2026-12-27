@@ -3,16 +3,19 @@
 #include <algorithm>
 
 #include "../Game/game.hpp"
+#include "scene.hpp"
 
 static const int MAX_LIGHTS = 16;			// the same number is in SimpleFragmentShader.frag
 static const float DAY_LENGTH = 120.0f;		// seconds
-static const float SUN_DISTANCE = 220.0f;
+static const float SUN_DISTANCE = 400.0f;
 
 std::vector<PointLight> pointLights;
+static std::vector<PointLight> closeLights;		// at most MAX_LIGHTS of them, for the current frame
 
 glm::vec3 ambientColor(0.4f);
 glm::vec3 skyColor(0.45f, 0.75f, 0.95f);
 bool isNight = false;
+float fireStrength = 1.0f;
 
 glm::vec3 spotPosition(0.0f);
 glm::vec3 spotDirection(0.0f, -1.0f, 0.0f);
@@ -31,7 +34,9 @@ void updateDayAndNight()
 	if (isNight)
 		sunDirection = glm::normalize(glm::vec3(-std::cos(angle), 0.8f, 0.45f));
 
-	lightPos = sunDirection * SUN_DISTANCE;
+	// The real sun is so far away that it seems to move with us, so its distance to the camera is always the same
+	lightPos = camera.position + sunDirection * SUN_DISTANCE;
+	fireStrength = glm::mix(1.0f, 0.35f, day);
 	lightColor = glm::mix(glm::vec3(0.26f, 0.32f, 0.52f), glm::vec3(0.72f, 0.66f, 0.55f), day);
 	ambientColor = glm::mix(glm::vec3(0.20f, 0.23f, 0.36f), glm::vec3(0.42f, 0.43f, 0.46f), day);
 
@@ -39,23 +44,60 @@ void updateDayAndNight()
 	skyColor = glm::mix(skyColor, glm::vec3(0.95f, 0.55f, 0.32f), sunset * 0.7f);
 }
 
-// Fires are never still: two sines with different speeds look random
-static float getFlicker(int number)
+static void addFlame(Node* parent, glm::vec3 position, float size, glm::vec3 color, bool isBurning)
 {
-	return 0.85f + 0.15f * (float)(std::sin(gameTime * 11.0 + number) * std::sin(gameTime * 7.3 + 2.0 * number));
+	Node* flame = addObject(parent, "Flame", "flame", "", position);
+	flame->shader = flameShader.get();
+	flame->scale = glm::vec3(size);
+	flame->visible = isBurning;
+	pointLights.push_back({ parent->getWorldPosition() + position + glm::vec3(0.0f, size, 0.0f), color, true, flame });
 }
 
-// Gives a shader all the lights of the scene
+void addTorch(Node* parent, glm::vec3 position)
+{
+	Node* torch = addObject(parent, "Torch", "torch", "camp", position, 0.0f, SOLID);
+	addFlame(torch, glm::vec3(0.0f, 2.1f, 0.0f), 0.7f, glm::vec3(1.6f, 0.95f, 0.45f), true);
+}
+
+void addCampfire(Node* parent, const std::string& name, glm::vec3 position, bool isBurning)
+{
+	Node* campfire = addObject(parent, name, "campfire", "camp", position, 0.0f, SOLID);
+	addFlame(campfire, glm::vec3(0.0f, 0.2f, 0.0f), 1.7f, glm::vec3(2.4f, 1.3f, 0.5f), isBurning);
+}
+
+// Fires are never still: two sines with different speeds look random. The place makes every fire different
+static float getFlicker(glm::vec3 place)
+{
+	return 0.85f + 0.15f * (float)(std::sin(gameTime * 11.0 + place.x) * std::sin(gameTime * 7.3 + place.z));
+}
+
+static bool isCloser(const PointLight& a, const PointLight& b)
+{
+	return glm::distance(a.position, camera.position) < glm::distance(b.position, camera.position);
+}
+
+void findCloseLights()
+{
+	closeLights.clear();
+	for (const PointLight& light : pointLights)
+		if (light.flame == nullptr || light.flame->visible)
+			closeLights.push_back(light);
+
+	std::sort(closeLights.begin(), closeLights.end(), isCloser);
+	if (closeLights.size() > MAX_LIGHTS)
+		closeLights.erase(closeLights.begin() + MAX_LIGHTS, closeLights.end());
+}
+
 void sendLights(Shader& shader)
 {
 	glm::vec3 positions[MAX_LIGHTS];
 	glm::vec3 colors[MAX_LIGHTS];
-	int count = std::min((int)pointLights.size(), MAX_LIGHTS);
+	int count = (int)closeLights.size();
 
 	for (int i = 0; i < count; i++)
 	{
-		positions[i] = pointLights[i].position;
-		colors[i] = pointLights[i].color * (pointLights[i].flickers ? getFlicker(i) : 1.0f);
+		positions[i] = closeLights[i].position;
+		colors[i] = closeLights[i].color * (closeLights[i].flickers ? fireStrength * getFlicker(closeLights[i].position) : 1.0f);
 	}
 
 	int id = shader.getId();

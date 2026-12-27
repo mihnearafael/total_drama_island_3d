@@ -19,6 +19,7 @@
 #include "../Scene/camp.hpp"
 #include "../Scene/kitchen.hpp"
 #include "../Scene/lights.hpp"
+#include "../Scene/platforms.hpp"
 #include "../Scene/scene.hpp"
 #include "../Tasks/tasks.hpp"
 
@@ -69,7 +70,7 @@ static void buildScene()
 		buildCamp();
 		createTraps();
 		createBarrels();
-		createPlayer(glm::vec3(0.0f, 0.3f, 55.0f), 180.0f);
+		createPlayer(glm::vec3(0.0f, 0.2f, 55.0f), 180.0f);
 		resetCamera(180.0f);
 	}
 	else
@@ -96,7 +97,10 @@ static void updateLoading()
 	else if (!loadNextModel())
 	{
 		if (!restoreGame())
+		{
 			gameState = STORY;		// a new game starts with the story
+			saveCheckpoint();
+		}
 
 		findObstacles();
 		if (currentScene == KITCHEN)
@@ -114,6 +118,7 @@ static void updateWorld(float dt)
 	if (currentScene == CAMP)
 	{
 		updateCamp();
+		updatePlatforms(dt);
 		updateBarrels(dt);
 		updateTraps(dt);
 	}

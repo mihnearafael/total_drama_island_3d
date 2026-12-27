@@ -33,9 +33,11 @@
     <ClCompile Include="Source\Scene\kitchen.cpp" />
     <ClCompile Include="Source\Scene\lights.cpp" />
     <ClCompile Include="Source\Scene\node.cpp" />
+    <ClCompile Include="Source\Scene\platforms.cpp" />
     <ClCompile Include="Source\Scene\resources.cpp" />
     <ClCompile Include="Source\Scene\scene.cpp" />
     <ClCompile Include="Source\Scene\terrain.cpp" />
+    <ClCompile Include="Source\Scene\trails.cpp" />
     <ClCompile Include="Source\Shaders\shader.cpp" />
     <ClCompile Include="Source\Shaders\shaderLoader.cpp" />
     <ClCompile Include="Source\Tasks\tasks.cpp" />
@@ -89,9 +91,11 @@
     <ClInclude Include="Source\Scene\kitchen.hpp" />
     <ClInclude Include="Source\Scene\lights.hpp" />
     <ClInclude Include="Source\Scene\node.hpp" />
+    <ClInclude Include="Source\Scene\platforms.hpp" />
     <ClInclude Include="Source\Scene\resources.hpp" />
     <ClInclude Include="Source\Scene\scene.hpp" />
     <ClInclude Include="Source\Scene\terrain.hpp" />
+    <ClInclude Include="Source\Scene\trails.hpp" />
     <ClInclude Include="Source\Shaders\shader.hpp" />
     <ClInclude Include="Source\Shaders\shaderLoader.hpp" />
     <ClInclude Include="Source\Tasks\tasks.hpp" />

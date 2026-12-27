@@ -9,15 +9,19 @@
 #include "../Scene/lights.hpp"
 #include "../Scene/scene.hpp"
 #include "../Scene/terrain.hpp"
+#include "../Scene/trails.hpp"
 #include "../Tasks/tasks.hpp"
 
 // The numbers of the 2D game, 5 times larger
 static const float RUN_SPEED = 4.5f;
 static const float SPRINT_SPEED = 6.75f;
 static const float JUMP_SPEED = 10.0f;
-static const float SECOND_JUMP_SPEED = 8.0f;
+static const float SECOND_JUMP_SPEED = 6.0f;
 static const float HARD_HIT_SPEED = 5.0f;
 static const float INVULNERABLE_TIME = 1.5f;
+
+static const float FLIGHT_TIME = 5.0f;
+static const float FLIGHT_HEIGHT = 80.0f;	// higher than all the mountains
 
 static const float TURN_SPEED = 720.0f;		// degrees in a second
 static const float HOLDING_ANGLE = -65.0f;	// the arm is raised when it holds something
@@ -57,6 +61,9 @@ glm::vec3 getPlayerCenter()
 
 void jumpPlayer()
 {
+	if (player.flightTime > 0.0f)
+		return;
+
 	if (player.onGround)
 	{
 		player.velocity.y = JUMP_SPEED;
@@ -88,6 +95,29 @@ void hurtPlayer(float damage)
 
 	player.invulnerableTime = INVULNERABLE_TIME;
 	player.velocity.y = JUMP_SPEED / 2.0f;		// a small hop out of the obstacle
+}
+
+bool canBeHurt()
+{
+	return player.invulnerableTime <= 0.0f && player.flightTime <= 0.0f;
+}
+
+void throwPlayer()
+{
+	player.flightTime = FLIGHT_TIME;
+	player.flightStart = player.node->position;
+	player.velocity = glm::vec3(0.0f);
+}
+
+// A parabola: from the straight way between the start and the end the player rises by 4h * t * (1 - t), so h is the top in the middle
+static void fly(float dt)
+{
+	player.flightTime = std::max(0.0f, player.flightTime - dt);
+	float t = 1.0f - player.flightTime / FLIGHT_TIME;
+
+	player.node->position = glm::mix(player.flightStart, CAMP_CENTER, t);
+	player.node->position.y += 4.0f * FLIGHT_HEIGHT * t * (1.0f - t);
+	player.node->rotation.x = std::fmod(1440.0f * t, 360.0f);		// four somersaults
 }
 
 // The direction of the pressed keys, on the ground and relative to the camera
@@ -132,6 +162,12 @@ static void updateFlashlight()
 
 void updatePlayer(float dt)
 {
+	if (player.flightTime > 0.0f)
+	{
+		fly(dt);
+		return;
+	}
+
 	glm::vec3 direction = readDirection();
 	float speed = window.isPressed(GLFW_KEY_LEFT_SHIFT) ? SPRINT_SPEED : RUN_SPEED;
 
@@ -157,7 +193,7 @@ void updatePlayer(float dt)
 	if (player.onGround)
 	{
 		player.canJumpAgain = true;
-		if (player.node->position.y > WATER_LEVEL)
+		if (player.node->position.y > WATER_LEVEL && isOnStillGround(player.node->position))
 			player.safePosition = player.node->position;
 	}
 
@@ -171,7 +207,8 @@ void updatePlayer(float dt)
 
 	// After a hit the player blinks
 	player.invulnerableTime = std::max(0.0f, player.invulnerableTime - dt);
-	player.node->find("Body")->visible = std::fmod(player.invulnerableTime, 0.2f) < 0.12f;
+	for (const char* part : { "Body", "LeftLeg", "RightLeg" })
+		player.node->find(part)->visible = std::fmod(player.invulnerableTime, 0.2f) < 0.12f;
 
 	if (currentScene == CAMP)
 		updateFlashlight();
