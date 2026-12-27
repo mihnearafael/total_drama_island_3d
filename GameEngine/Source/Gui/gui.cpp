@@ -284,8 +284,8 @@ static void drawMessage()
 {
 	if (messageTime > 0.0f)
 	{
-		if (gameState == INVENTORY)
-			beginWindow("Message", 0.0f, 1.0f, 360.0f);		// beside the inventory
+		if (gameState == INVENTORY || gameState == MENU)
+			beginWindow("Message", 0.0f, 1.0f, 360.0f);		// at the left, beside the inventory or the menu
 		else
 			beginWindow("Message", 0.5f, 1.0f, 720.0f);
 		showTitle(messageSpeaker.c_str(), 22.0f);
