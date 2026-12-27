@@ -516,7 +516,7 @@ Result playTrial(int camper, int task, unsigned seed)
 	randomNumbers.seed(seed);
 	pilotRandom.seed(seed);
 	step();
-	check(click(camper == GWEN ? "Gwen (normal)" : "Duncan (hard, everything is 20% faster)") && click("Scene 1: Camp Wawanakwa"), "no scene button");
+	check(click(camper == GWEN ? "Gwen (normal)" : "Duncan (hard)") && click("Scene 1: Camp Wawanakwa"), "no scene button");
 	waitForLoading();
 	tap(GLFW_KEY_ENTER);
 	currentTask = task;
@@ -550,7 +550,7 @@ Result playGame(int camper, int firstScene, unsigned seed)
 	double start = simulatedTime;
 	step();
 	check(gameState == MENU, "the bot must start in the menu");
-	check(click(camper == GWEN ? "Gwen (normal)" : "Duncan (hard, everything is 20% faster)"), "no camper button");
+	check(click(camper == GWEN ? "Gwen (normal)" : "Duncan (hard)"), "no camper button");
 	check(click(firstScene == CAMP ? "Scene 1: Camp Wawanakwa" : "Scene 2: Chef's kitchen"), "no scene button");
 	check(gameState == LOADING && currentScene == firstScene && character == camper, "the wrong scene or camper was started");
 	mapOfScene = 0;
@@ -575,6 +575,49 @@ Result playGame(int camper, int firstScene, unsigned seed)
 		}
 		if (simulatedTime - lastProgress > 600) result.problem = "no progress in task " + std::to_string(currentTask + 1);
 		if (result.deaths > 60) result.problem = "too many deaths";
+	}
+	stopWalking();
+	releaseKeys();
+	result.won = gameState == WON;
+	result.seconds = simulatedTime - start;
+	return result;
+}
+
+Result playRecipe(int camper, int lastIngredient, unsigned seed)
+{
+	Result result;
+	randomNumbers.seed(seed);
+	pilotRandom.seed(seed);
+	step();
+	check(click(camper == GWEN ? "Gwen (normal)" : "Duncan (hard)") && click("Scene 2: Chef's kitchen"), "no scene button");
+	waitForLoading();
+	tap(GLFW_KEY_ENTER);
+	mapOfScene = 0;
+	glm::vec3 place = placeOf(ITEMS[lastIngredient].name);
+	step(); step();
+	makeMap();
+	glm::ivec2 cell = getStandingCell(place, 1.6f);
+	player.node->position = centerOf(cell);
+	// Chef has run after the player, so he is somewhere in the house
+	Node* chef = enemies->find("Chef");
+	for (int i = 0; i < 200; i++) { glm::vec3 c = centerOf(getStandingCell(placeOf(ITEMS[FIRST_INGREDIENT + pilotRandom() % 10].name), 1.6f)); if (glm::distance(c, player.node->position) > 4) { chef->position = c; enemies->find("Chef_NextPlace")->position = c; break; } }
+	gameTime = seed % 60;
+	for (int item = FIRST_INGREDIENT; item <= LAST_INGREDIENT; item++) if (item != lastIngredient) { scene->find(ITEMS[item].name)->visible = false; addItem(item); }
+	taskWasChanged = playerWasMoved = true;
+	step(); tap(GLFW_KEY_E);
+	check(currentTask == TASK_RECIPE, std::string("the last ingredient was not taken: ") + ITEMS[lastIngredient].name);
+
+	double start = simulatedTime;
+	while (gameState != WON && result.problem.empty())
+	{
+		if (gameState == PLAYING) { step(frameTime); if (gameState == PLAYING) playKitchen(seed); }
+		else if (gameState == LOST) { result.deaths++; stopWalking(); step(); check(click("Try again from the last checkpoint"), "no Try again button"); waitForLoading(); mapOfScene = 0; }
+		else result.problem = "unexpected state " + std::to_string(gameState);
+		if (simulatedTime - start > 200)
+		{
+			glm::vec3 p = player.node->position, c = enemies->find("Chef")->position;
+			result.problem = "no end after 200 s, player " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.z) + ", Chef " + std::to_string(c.x) + " " + std::to_string(c.z) + ", placed " + std::to_string(placedIngredients) + ", held " + std::to_string(heldItem) + ", message " + messageText;
+		}
 	}
 	stopWalking();
 	releaseKeys();

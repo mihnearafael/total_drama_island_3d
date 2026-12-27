@@ -16,7 +16,7 @@ static const int KEYS[] = { GLFW_KEY_W, GLFW_KEY_W, GLFW_KEY_W, GLFW_KEY_A, GLFW
 	GLFW_KEY_LEFT, GLFW_KEY_RIGHT, GLFW_KEY_UP, GLFW_KEY_DOWN, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_ENTER, GLFW_KEY_ESCAPE, GLFW_KEY_F5,
 	GLFW_KEY_TAB, GLFW_KEY_Q, GLFW_KEY_0, GLFW_KEY_F1, GLFW_KEY_KP_5, GLFW_KEY_LEFT_CONTROL, GLFW_KEY_UNKNOWN, GLFW_KEY_WORLD_2, GLFW_KEY_MENU };
 
-static const char* BUTTONS[] = { "Gwen (normal)", "Duncan (hard, everything is 20% faster)", "Scene 1: Camp Wawanakwa", "Scene 2: Chef's kitchen", "Load game", "Save game",
+static const char* BUTTONS[] = { "Gwen (normal)", "Duncan (hard)", "Scene 1: Camp Wawanakwa", "Scene 2: Chef's kitchen", "Load game", "Save game",
 	"Let's go! (Enter)", "Inventory (I)", "Close (I)", "Hold", "Put away", "Use", "Continue", "Main menu", "Main menu (Enter)", "Try again from the last checkpoint", "Scene",
 	"##Red flag", "##Blue flag", "##Golden flag", "##Key", "##Tomato", "##Cheese", "##Fish", "##Egg", "##Carrot", "##Bread", "##Mushroom", "##Pumpkin", "##Milk", "##Chili" };
 
@@ -95,7 +95,7 @@ void runMonkey(unsigned firstSeed, int count, int framesPerRun)
 			double action = part(random);
 
 			// Not too long in the menus, most of the time in the game
-			if (gameState == MENU && part(random) < 0.15) { const char* starts[] = { "Gwen (normal)", "Duncan (hard, everything is 20% faster)", "Scene 1: Camp Wawanakwa", "Scene 2: Chef's kitchen", "Load game" }; click(starts[random() % 5]); before = gameState; }
+			if (gameState == MENU && part(random) < 0.15) { const char* starts[] = { "Gwen (normal)", "Duncan (hard)", "Scene 1: Camp Wawanakwa", "Scene 2: Chef's kitchen", "Load game" }; click(starts[random() % 5]); before = gameState; }
 			else if (gameState == STORY && part(random) < 0.1) { key(GLFW_KEY_ENTER, false); tap(GLFW_KEY_ENTER); before = gameState; }
 			else if ((gameState == INVENTORY || gameState == PAUSED) && part(random) < 0.03) { key(GLFW_KEY_ESCAPE, false); tap(GLFW_KEY_ESCAPE); before = gameState; }
 			else if ((gameState == LOST || gameState == WON) && part(random) < 0.03) { key(GLFW_KEY_ENTER, false); tap(GLFW_KEY_ENTER); before = gameState; }

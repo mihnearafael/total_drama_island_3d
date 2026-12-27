@@ -84,8 +84,8 @@ static void buildScene()
 
 	createTraps();
 
-	// The items from the scene before need their models again
-	for (int item : inventory)
+	// The flags stay in the inventory, so every scene needs their models, also when a saved game brings them back
+	for (int item = RED_FLAG; item <= GOLDEN_FLAG; item++)
 		getModel(ITEMS[item].file, ITEMS[item].textures);
 }
 
@@ -147,6 +147,15 @@ static bool isJustPressed(ImGuiKey key)
 	return ImGui::IsKeyPressed(key, false);
 }
 
+// The game can be saved and loaded at any point
+static void readSaveKeys()
+{
+	if (isJustPressed(ImGuiKey_F5))
+		saveGame();
+	else if (isJustPressed(ImGuiKey_F9))
+		loadGame();
+}
+
 static void updatePlaying()
 {
 	if (isJustPressed(ImGuiKey_Space))
@@ -168,10 +177,8 @@ static void updatePlaying()
 		gameState = INVENTORY;
 	else if (isJustPressed(ImGuiKey_Escape))
 		gameState = PAUSED;
-	else if (isJustPressed(ImGuiKey_F5))
-		saveGame();
-	else if (isJustPressed(ImGuiKey_F9))
-		loadGame();
+	else
+		readSaveKeys();
 }
 
 // Every state reads only its own keys
@@ -194,10 +201,12 @@ void updateGame()
 	case INVENTORY:
 		if (isJustPressed(ImGuiKey_I) || isJustPressed(ImGuiKey_Escape))
 			gameState = PLAYING;
+		readSaveKeys();
 		break;
 	case PAUSED:
 		if (isJustPressed(ImGuiKey_Escape))
 			gameState = PLAYING;
+		readSaveKeys();
 		break;
 	case LOST:
 	case WON:

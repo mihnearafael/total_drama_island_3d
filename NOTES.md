@@ -1,9 +1,9 @@
-# Notes from Step 1
+# Notes of the project
 
 What we learned from the assignment, the engine, the labs and the old repo, and the plan built on it.
 For the team. This file stays outside the submission folder. The requirement numbers (R1 to R118) are in `REQUIREMENTS.md`.
 
-**The plan in sections 11 to 14 was approved on 27 December 2026.**
+**The plan was approved on 27 December 2026. Sections 11, 12, 14 and 15 describe what was really built; section 13 is still the approved plan.**
 
 Short names used below:
 
@@ -28,15 +28,15 @@ The 118 rows of `REQUIREMENTS.md` come on top of this list and always win if som
 
 **The game**
 
-- [~] Six tasks in a fixed order, shown one by one, each only near its place
-- [~] Three long trials with many kinds of traps, checkpoints and catapults; the terrain was rebuilt for them
-- [~] Traps far enough apart, not possible to jump over two rows or over the cannons; dodging needs reflexes
-- [~] A cannon stops shooting at a player who has passed it
-- [~] Hitboxes exact to the smallest detail, no invisible walls, nobody floats (roofs, rocks, logs, boats, platforms)
-- [ ] Each of the three trials has its own colors and designs of the traps, they must not look copied
-- [ ] Many decorations, so that the big island looks amazing (also R84: 2 points for good looks)
-- [ ] Bigger house for Chef, longer list of ingredients, more obstacles there
-- [ ] The levels make sense, are challenging but fair, and fun
+- [x] Six tasks in a fixed order, shown one by one, each only near its place
+- [x] Three long trials with many kinds of traps, checkpoints and catapults; the terrain was rebuilt for them
+- [x] Traps far enough apart, not possible to jump over two rows or over the cannons; dodging needs reflexes
+- [x] A cannon stops shooting at a player who has passed it
+- [x] Hitboxes exact to the smallest detail, no invisible walls, nobody floats (roofs, rocks, logs, boats, platforms)
+- [x] Each of the three trials has its own colors and designs of the traps: wood, sea, ice; the house has kitchen tools
+- [x] Many decorations, so that the big island looks amazing (also R84: 2 points for good looks): `Scene/scenery`
+- [x] Bigger house for Chef (six rooms), longer list of ingredients (ten), more obstacles there (seven kinds of traps)
+- [~] The levels make sense, are challenging but fair, and fun: bots with 5% mistakes win every trial; the team decides about the fun
 
 **Tests (Step 3 of the first message)**
 
@@ -59,7 +59,7 @@ The 118 rows of `REQUIREMENTS.md` come on top of this list and always win if som
 - [ ] `REQUIREMENTS.md`: a status for every row. Final report with proof, file and function for each number
 - [ ] README: how to run, controls, files, labs, libraries, AI art, water explanation. 10-minute checklist for the team
 - [ ] Somebody of the team builds the project in Visual Studio 2022 on Windows (not possible on this laptop)
-- [ ] Tell the team when the version is ready to play, then go on testing in a separate copy
+- [x] Tell the team when the version is ready to play, then go on testing in a separate copy
 
 ## 1. Decisions already made
 
@@ -276,7 +276,7 @@ Two READMEs exist: the one submitted with Part 1 (commit `c94258a`) and a newer 
 | Order of tasks | Strictly one after another | Flags in any order | One after another: the PDF asks for it (R78, R79) |
 | Places | "different parts of the island" | Barrel Alley, Lagoon, Mountain, Dock of Shame | The names of the newer one |
 | Key | Hidden | Beside the totem pole | Beside the totem pole |
-| Ingredients | Not named | Tomato, cheese, fish, egg, carrot | These five |
+| Ingredients | Not named | Tomato, cheese, fish, egg, carrot | These five and bread, mushroom, pumpkin, milk, chili: the house became bigger |
 | Recipe order | Shown on the screen | Random, on a blackboard | Random, shown on the screen |
 | Falling into water | Not said. The 2D game takes a full heart | Half a heart | A full heart, like the 2D game |
 | Chef | Follows and keeps an eye on the player | His ladle also takes half a heart | Half a heart |
@@ -289,7 +289,7 @@ Two READMEs exist: the one submitted with Part 1 (commit `c94258a`) and a newer 
 2. Blue flag in the lagoon (east). Barrels on the path to it, then platforms above the water.
 3. Golden flag on the mountain (north). The most dangerous part: the fastest barrels, and spikes.
 4. The key appears beside the totem pole (centre). Take it, put it in the inventory, use it at the door of Chef's cabin.
-5. Collect the five ingredients in the kitchen while Chef follows.
+5. Collect the ten ingredients in the six rooms of Chef's house while Chef follows.
 6. Put the ingredients on the table in the order of the recipe. A wrong one: Chef rejects the attempt and all of them return to the inventory.
 
 Ending: Chef looks for something to complain about, Chris interrupts: "Well, well, well! You survived the beach, collected the flags, made it through Chef's obstacles, and somehow even managed to impress him! I guess there's only one thing left to say..." and the player becomes **Total Drama Island Champion**.
@@ -315,47 +315,54 @@ All in a scratch folder. The originals were not touched: the 350 files of the ol
 | Old 3D version | Builds and runs. Menu, camp, pause, kitchen, Chef, elimination and restart seen. Not played to the end |
 | 9 random-input runs of 40 s on the two old versions | No crash. The camera bug was found here |
 
-## 11. Plan: folders and files
+## 11. Folders and files
 
 ```
 total_drama_island_3d/
   GameEngine/          the submission folder: baseline + our code + README.md
-  Tests/               bot, scripts and screenshots, never submitted
+  Tests/               the bot (C++), never submitted
   REQUIREMENTS.md
   NOTES.md
 ```
 
-New files in `GameEngine/Source` (same style as the engine: tabs, camelCase, short functions):
+Our files in `GameEngine/Source` (same style as the engine: tabs, camelCase, short functions):
 
 | File | Job |
 | --- | --- |
-| `Game/game` | States: menu, loading, playing, inventory, paused, lost, won. Update order |
-| `Scene/node` | Scene graph: name, position, rotation, scale, mesh, children |
-| `Scene/resources` | Loads models and textures, one per frame while the loading screen is shown |
-| `Scene/camp`, `Scene/kitchen` | Build the two scenes |
-| `Physics/physics` | Boxes, ground height, gravity, collisions |
-| `Player/player` | Movement, jump, hearts, held item |
-| `Enemies/barrels`, `Enemies/chef` | Rolling barrels, the follower |
-| `Tasks/tasks` | Six tasks, texts, distance checks |
-| `Inventory/inventory` | Items in 3D: inspect, hold, use |
+| `Game/game` | States: menu, loading, story, playing, inventory, paused, lost, won. The order in which everything is updated |
+| `Scene/node` | Scene graph: name, position, rotation, scale, model, children |
+| `Scene/resources` | Loads models, textures and shaders, one model per frame while the loading screen is shown |
+| `Scene/scene` | Draws the scene graph, skips what the camera cannot see |
+| `Scene/lights` | Sun and moon, the 16 closest torches and lamps, the spotlight |
+| `Scene/terrain` | The height of the island: wave formula, the trails are flat |
+| `Scene/trails` | Where the trials go, their walls, torches, checkpoints and catapults |
+| `Scene/platforms` | Platforms, logs and rafts on the lagoon |
+| `Scene/camp`, `Scene/scenery` | The camp; plants, landmarks, animals, clouds and weather |
+| `Scene/kitchen` | Chef's house: six rooms, furniture, ingredients, lamps |
+| `Scene/character` | A person made of parts, the walk |
+| `Physics/triangle`, `Physics/octree`, `Physics/physics` | Exact collisions with the triangles of the models |
+| `Player/player`, `Player/followCamera` | Movement, jump, hearts, flight; the camera behind the player |
+| `Enemies/barrels`, `Enemies/traps`, `Enemies/chef` | Rolling barrels, fourteen kinds of traps, the follower |
+| `Items/inventory`, `Items/pickups` | Items in 3D: inspect, hold, use; marshmallows, hearts, idols |
+| `Tasks/tasks` | Six tasks, texts, distance checks, recipe |
 | `Gui/gui` | All Dear ImGui windows |
-| `Save/save` | Text file with the whole state |
-| `Shaders/GLSL/Mountain*`, `Water*`, `Flag*` | Own shaders for terrain, water and cloth. `Skybox*` with the bonus |
+| `Save/save` | Text file with the whole state, checkpoints |
+| `Shaders/GLSL/Mountain*`, `Water*`, `Flag*`, `Item*`, `Flame*` | Own shaders for terrain, water, cloth, items and fire |
 
 Changed engine files: `main.cpp`, `Camera/camera`, `Globals/globals`, `Window/window.cpp`, `Shaders/GLSL/Simple*` and `Light*` (lighting), the files of B1 to B9.
 
-The models and textures are made by a script (AI is allowed for art): OBJ files with few triangles and 24-bit BMP textures, the two formats the engine reads. The Meshy cabin in `COURSE/Project - 3D RPG Game/3D Models/` has 163,040 faces, too many for R56.
+The models and textures were made by AI with a tool that is not in the repo: OBJ files with few triangles (at most about 2,500, the whole island 45,000) and 24-bit BMP textures, the two formats the engine reads.
 
-## 12. Plan: the numbers
+## 12. The numbers
 
-Every length and speed of the 2D game times 5. Times stay the same. So every hit has the same result as in 2D.
+Every length and speed of the 2D game times 5. Times stay the same. So every hit of a barrel has the same result as in 2D.
 
 | What | 2D | 3D |
 | --- | --- | --- |
 | Player width x height | 0.16 x 0.36 | 0.8 x 1.8 |
-| Running speed | 0.9 | 4.5 |
+| Running speed | 0.9 | 4.5, sprint 6.75 |
 | Gravity | -4 | -20 |
-| Jump speed | 2.0 | 10 (2.5 high, 1 s long, 4.5 far) |
+| Jump speed | 2.0 | 10 (2.5 high, 1 s long, 4.5 far), second jump 6 |
 | Hop after a hit | 1.0 | 5 |
 | Barrel radius | 0.08 | 0.4 |
 | Barrel speed: alley, path to the lagoon, mountain | 0.75, 0.95, 1.15 | 3.75, 4.75, 5.75 |
@@ -363,14 +370,15 @@ Every length and speed of the 2D game times 5. Times stay the same. So every hit
 | First barrel | after 2 s | the same |
 | Speed of a hard hit | 1.0 | 5.0 |
 | Spike height, part that hurts | 0.12, 70% | 0.6, 70% |
-| Largest gap | 0.65 | 3.25 |
 | Distance for taking a flag | 0.25 | 1.25 |
 | Hearts, time without damage | 3, 1.5 s | the same |
-| Duncan | speed x 1.2, interval x 0.8 | the same, Chef also x 1.2 |
+| Duncan | speed x 1.2, interval x 0.8 | the same, the traps and Chef also x 1.2 |
 
-Chef: speed 3.0, so Gwen (4.5) can run away; Duncan's Chef 3.6. After a touch he waits 2 s.
-
-Camp, north is -z, positions can still move: start on the dock (0, 45), centre (0, 10) with the campfire, the totem and the cabins, Barrel Alley to x = -60, lagoon around x = 55, golden flag at (0, -55) on the mountain. The terrain is 240 x 240.
+- Chef: speed 3.0, so Gwen (4.5) can run away; Duncan's Chef 3.6. After a touch he waits 2 s. He plans on squares of 0.5 m.
+- North is -z. The game starts on the dock (0, 55), the centre of the camp is (0, 14).
+- Barrel Alley: 276 m, west, north, west, to (-198, -86). Mountain: 245 m, north, east, north, to (78, -181), 32 m high. Lagoon: 160 m of platforms to the east. Walls about 10 m high, the double jump reaches 3.3 m.
+- Snow above 12 m. One day takes 120 s.
+- Chef's house: x -39 to 39, z -27 to 9. North: freezer, boiler room, butchery. South: mess hall, kitchen, pantry.
 
 ## 13. Plan: each requirement
 
@@ -432,7 +440,7 @@ Why this wins over the alternatives:
 
 Differences from the 2D game, on purpose: Esc opens a pause window with a Quit button; the arrows turn the camera instead of moving the player; no best and last flag score.
 
-## 14. Plan: what could crash the game, and the answer
+## 14. What could crash the game, and the answer
 
 | Danger | Answer |
 | --- | --- |
@@ -448,16 +456,19 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 | Using an item that is already gone | The selection is reset when an item leaves the inventory |
 | OpenGL functions missing on Windows | `glewExperimental = true` |
 | Keys during loading, dialogs or after game over | Each state reads only its own keys |
-| Falling out of the map | The position is limited to the map; below the water the player returns to the last safe place |
+| Falling out of the map | The island ends in water, and in the water the player loses a heart and returns to the last safe place |
+| Something that moves presses the player against a wall | It cannot hold the player: without room the body falls past it |
+| Saved file of zeros after a power cut | Its checksum cannot be read, so it is refused |
 
-## 15. Plan: tests
+## 15. Tests
 
-- `Tests/` holds a bot that is compiled together with the real game sources. It replaces only the clock, the keyboard and the screen, so the real game loop runs, much faster than real time.
-- Kinds of runs: a full playthrough, random keys, bad input, saves at random moments, hundreds of scene changes, 5 to 1000 FPS, long freezes, resizing and minimising. The seed of every run is written down.
-- The real program also runs on a virtual screen, for screenshots and mouse clicks.
-- Memory checks with the compiler's sanitizers.
+- `Tests/` holds a bot that is compiled together with the real game sources. It replaces only the clock, the keyboard and the mouse, so the real game loop runs, much faster than real time. Everything is C++ and CMake.
+- `bot rules <test> <number>`: about 45 rule tests (list at the end of `Tests/bot/rules.cpp`). `bot monkey`: random keys and clicks. `bot trial`, `bot house`, `bot play`: a planning bot plays one trial, the house or whole games, also with mistakes on purpose. `bot script`: commands from a text, for pictures.
+- After every frame the bot checks: no NaN, nobody under the ground, nobody inside a wall, nobody floats, the camera is not inside something, the hearts are right.
+- The seed of every run is written down, so every bug can be repeated.
+- Memory checks with the compiler's sanitizers (`-DSANITIZE=ON`).
 - The file list of the test build comes from `GameEngine.vcxproj`, so a file missing from the Visual Studio project is noticed on Linux.
-- Someone must build in Visual Studio on Windows twice: right after the baseline is copied, and at the end.
+- Someone must build in Visual Studio on Windows.
 
 ## 16. Open questions
 
@@ -468,3 +479,6 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 
 - Step 1: file written.
 - Plan approved, decisions added to section 1.
+- Step 2: game built step by step, one commit each (`git log`).
+- Exact collisions, long trials, fourteen kinds of traps, trap designs, Chef's house with six rooms, scenery.
+- Sections 11, 12, 14 and 15 rewritten: they describe the finished game.

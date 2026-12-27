@@ -55,13 +55,6 @@ void createChef(glm::vec3 position)
 	chefWaitTime = 0.0f;
 }
 
-void findFreeSquares()
-{
-	for (int column = 0; column < COLUMNS; column++)
-		for (int row = 0; row < ROWS; row++)
-			isFree[column][row] = getOverlap(getSquareCenter(column, row)) == 0.0f;
-}
-
 static bool canStandOn(int column, int row)
 {
 	return column >= 0 && column < COLUMNS && row >= 0 && row < ROWS && isFree[column][row];
@@ -123,6 +116,19 @@ static void countSteps(glm::ivec2 goal)
 			}
 		}
 	}
+}
+
+void findFreeSquares()
+{
+	for (int column = 0; column < COLUMNS; column++)
+		for (int row = 0; row < ROWS; row++)
+			isFree[column][row] = getOverlap(getSquareCenter(column, row)) == 0.0f;
+
+	// Some furniture is hollow. Nobody can walk to the squares inside it, so they are not free
+	countSteps(getClosestFreeSquare(PLACE_AT_TABLE));
+	for (int column = 0; column < COLUMNS; column++)
+		for (int row = 0; row < ROWS; row++)
+			isFree[column][row] = steps[column][row] != UNREACHED;
 }
 
 // First the middle of his own square, then the neighbour square that is closest to the goal
@@ -194,7 +200,7 @@ void updateChef(float dt)
 	glm::vec3 place = player.node->position;
 	bool isClose = place.y < LADLE_HEIGHT && getGroundDistance(chef->position, place) < TOUCH_DISTANCE;
 
-	if (isClose && !waitsForRecipe && canBeHurt())
+	if (isClose && !waitsForRecipe && chefWaitTime <= 0.0f && canBeHurt())
 	{
 		hurtPlayer(0.5f);
 		chefWaitTime = WAIT_TIME;

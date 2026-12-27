@@ -45,6 +45,7 @@ void findObstacles()
 	std::vector<Triangle> triangles;
 	movingObjects.clear();
 	collectObstacles(*scene, triangles);
+	octree.reset();		// first free the old one
 	octree = std::make_unique<Octree>(WORLD, triangles);
 }
 
@@ -217,7 +218,8 @@ void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt
 	octree->find(getBodyBox(position), triangles);
 	std::vector<Triangle> stillTriangles = triangles;
 	for (const Node* node : movingObjects)
-		addTriangles(*node, getBodyBox(position), triangles);
+		if (node->visible)
+			addTriangles(*node, getBodyBox(position), triangles);
 
 	velocity.y = glm::max(velocity.y + GRAVITY * dt, MAX_FALL_SPEED);
 	glm::vec3 way = velocity * dt;

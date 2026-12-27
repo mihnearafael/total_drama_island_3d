@@ -19,6 +19,9 @@
 #include "../Tasks/tasks.hpp"
 
 static const ImVec4 GOLD(1.0f, 0.80f, 0.25f, 1.0f);
+static const ImVec4 DARK_WOOD(0.20f, 0.10f, 0.04f, 1.0f);
+
+static ImFont* signFont;		// the letters of the titles and of the wooden signs
 
 // Every size is chosen for a window of 1280 x 720 and then follows the real window
 static float getScale()
@@ -33,6 +36,7 @@ void startGui()
 	ImGui::CreateContext();
 	ImGui::GetIO().IniFilename = nullptr;		// do not write a settings file
 	ImGui::GetIO().Fonts->AddFontFromFileTTF("Resources/Fonts/Lato-Heavy.ttf");
+	signFont = ImGui::GetIO().Fonts->AddFontFromFileTTF("Resources/Fonts/LuckiestGuy-Regular.ttf");
 	ImGui_ImplGlfw_InitForOpenGL(window.getWindow(), true);
 	ImGui_ImplOpenGL3_Init("#version 330 core");
 
@@ -74,38 +78,51 @@ void startGuiFrame()
 }
 
 // Opens a window that cannot be moved. The pivot is the point of the window that sits at x, y (0 to 1)
-static void beginWindow(const char* name, float x, float y, float width)
+static void beginWindow(const char* name, float x, float y, float width, ImGuiWindowFlags flags = 0)
 {
 	ImVec2 screen = ImGui::GetMainViewport()->Size;
 	ImVec2 margin(x == 0.5f ? 0.0f : (0.5f - x) * 24.0f, y == 0.5f ? 0.0f : (0.5f - y) * 24.0f);
 
 	ImGui::SetNextWindowPos(ImVec2(screen.x * x + margin.x, screen.y * y + margin.y), ImGuiCond_Always, ImVec2(x, y));
 	ImGui::SetNextWindowSize(ImVec2(width * getScale(), 0.0f));
-	ImGui::Begin(name, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+	ImGui::Begin(name, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | flags);
 }
 
 static void showTitle(const char* text, float size)
 {
-	ImGui::PushFont(nullptr, size);
+	ImGui::PushFont(signFont, size);
 	ImGui::PushStyleColor(ImGuiCol_Text, GOLD);
 	ImGui::TextWrapped("%s", text);
 	ImGui::PopStyleColor();
 	ImGui::PopFont();
 }
 
-// A button as wide as its window
+// A button as wide as its window that looks like a wooden plank: a picture with an almost invisible button over it.
+// The BMP files are stored upside down, so v goes from 1 to 0
 static bool wideButton(const char* text)
 {
-	return ImGui::Button(text, ImVec2(-1.0f, 0.0f));
+	ImVec2 place = ImGui::GetCursorScreenPos();
+	ImVec2 size(ImGui::GetContentRegionAvail().x, 2.0f * ImGui::GetFontSize());
+	ImGui::GetWindowDrawList()->AddImageRounded((ImTextureID)getTexture("plank"), place, ImVec2(place.x + size.x, place.y + size.y),
+		ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f), IM_COL32_WHITE, ImGui::GetStyle().FrameRounding);
+
+	ImGui::PushFont(signFont, 22.0f);
+	ImGui::PushStyleColor(ImGuiCol_Text, DARK_WOOD);
+	ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1.0f, 0.85f, 0.35f, 0.45f));
+	ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.0f, 0.0f, 0.0f, 0.25f));
+	bool clicked = ImGui::Button(text, size);
+	ImGui::PopStyleColor(4);
+	ImGui::PopFont();
+	return clicked;
 }
 
-// The poster of the game fills the left side of the screen. The BMP is stored upside down, so v goes from 1 to 0
-static void drawPoster()
+// The camp in the evening fills the whole screen. A narrow window shows only the left part of the picture
+static void drawBackground()
 {
 	ImVec2 screen = ImGui::GetMainViewport()->Size;
-	ImDrawList* background = ImGui::GetBackgroundDrawList();
-	background->AddRectFilled(ImVec2(0.0f, 0.0f), screen, IM_COL32(24, 14, 22, 255));
-	background->AddImage((ImTextureID)getTexture("poster"), ImVec2(0.0f, 0.0f), ImVec2(screen.y * 2.0f / 3.0f, screen.y),
+	float width = std::max(screen.x, screen.y * 16.0f / 9.0f);
+	ImGui::GetBackgroundDrawList()->AddImage((ImTextureID)getTexture("menu"), ImVec2(0.0f, 0.0f), ImVec2(width, width * 9.0f / 16.0f),
 		ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
 }
 
@@ -122,20 +139,44 @@ static void quitGame()
 	glfwSetWindowShouldClose(window.getWindow(), GLFW_TRUE);
 }
 
+// The picture and the name of a camper. The chosen one has a golden frame
+static void drawCamper(const char* name, const char* picture, int camper)
+{
+	ImVec2 place = ImGui::GetCursorScreenPos();
+	float width = 200.0f * getScale();
+	float frame = 5.0f * getScale();
+	ImVec2 corner(place.x + width, place.y + 1.2f * width);
+	bool chosen = character == camper;
+
+	ImGui::PushFont(signFont, 20.0f);
+	ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.5f, 0.98f));
+	ImGui::PushStyleColor(ImGuiCol_Button, chosen ? GOLD : ImVec4(0.55f, 0.36f, 0.19f, 1.0f));
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.95f, 0.65f, 0.25f, 1.0f));
+	ImGui::PushStyleColor(ImGuiCol_Text, DARK_WOOD);
+	if (ImGui::Button(name, ImVec2(width, 1.2f * width)))
+		character = camper;
+	ImGui::PopStyleColor(3);
+	ImGui::PopStyleVar();
+	ImGui::PopFont();
+
+	ImGui::GetWindowDrawList()->AddImage((ImTextureID)getTexture(picture), ImVec2(place.x + frame, place.y + frame),
+		ImVec2(corner.x - frame, place.y + width - frame), ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+}
+
 static void drawMenu()
 {
-	drawPoster();
-	beginWindow("Menu", 0.93f, 0.5f, 640.0f);
+	drawBackground();
 
-	showTitle("TOTAL DRAMA ISLAND 3D", 46.0f);
-	ImGui::Text("The Final Challenge");
-	ImGui::Separator();
+	// A signpost: a wooden post, with the campers and the buttons nailed to it
+	beginWindow("Menu", 0.95f, 0.5f, 442.0f, ImGuiWindowFlags_NoBackground);
+	ImVec2 place = ImGui::GetWindowPos();
+	float middle = place.x + ImGui::GetWindowWidth() / 2.0f;
+	float half = 14.0f * getScale();
+	ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(middle - half, place.y), ImVec2(middle + half, ImGui::GetMainViewport()->Size.y), IM_COL32(84, 54, 32, 255));
 
-	ImGui::Text("Choose your camper:");
-	ImGui::RadioButton("Gwen (normal)", &character, GWEN);
+	drawCamper("Gwen (normal)", "card_gwen", GWEN);
 	ImGui::SameLine();
-	ImGui::RadioButton("Duncan (hard, everything is 20% faster)", &character, DUNCAN);
-	ImGui::Separator();
+	drawCamper("Duncan (hard)", "card_duncan", DUNCAN);
 
 	if (wideButton("Scene 1: Camp Wawanakwa"))
 		startNewGame(CAMP);
@@ -146,15 +187,21 @@ static void drawMenu()
 	if (wideButton("Quit"))
 		quitGame();
 
-	ImGui::Separator();
+	ImGui::PushFont(nullptr, 15.0f);
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
+	ImGui::BeginChild("Controls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_AutoResizeY);
+	ImGui::Text("With Duncan everything is 20%% faster.");
 	showControls();
+	ImGui::EndChild();
+	ImGui::PopStyleColor();
+	ImGui::PopFont();
 	ImGui::End();
 }
 
 static void drawLoadingScreen()
 {
-	drawPoster();
-	beginWindow("Loading", 0.93f, 0.5f, 640.0f);
+	drawBackground();
+	beginWindow("Loading", 0.5f, 1.0f, 720.0f);
 	showTitle(currentScene == CAMP ? "Loading: Camp Wawanakwa" : "Loading: Chef's kitchen", 34.0f);
 	ImGui::ProgressBar(getLoadingProgress(), ImVec2(-1.0f, 0.0f));
 	ImGui::End();
@@ -183,8 +230,7 @@ static void drawStory()
 			"Nobody leaves before the final dish is ready. My list has ten ingredients, and they are all over the place: "
 			"in the kitchen, the mess hall, the pantry, the freezer, the boiler room and the butchery. "
 			"My tools work without me, so watch your head. And your feet.\n\n"
-			"When you have all ten, put them on the big table in the kitchen, exactly in the order of my recipe.\n\n"
-			"And I will be right behind you. The whole time.");
+			"Find them all, if you can. And I will be right behind you. The whole time.");
 	}
 
 	if (wideButton("Let's go! (Enter)"))
@@ -238,7 +284,10 @@ static void drawMessage()
 {
 	if (messageTime > 0.0f)
 	{
-		beginWindow("Message", 0.5f, 1.0f, 720.0f);
+		if (gameState == INVENTORY)
+			beginWindow("Message", 0.0f, 1.0f, 360.0f);		// beside the inventory
+		else
+			beginWindow("Message", 0.5f, 1.0f, 720.0f);
 		showTitle(messageSpeaker.c_str(), 22.0f);
 		ImGui::TextWrapped("%s", messageText.c_str());
 		ImGui::End();
@@ -311,6 +360,7 @@ static void drawInfoWindow()
 	ImGui::Text("Window size: %d x %d", window.getWidth(), window.getHeight());
 
 	// The tree can be longer than the screen, so it has its own scroll bar
+	ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(10000.0f, 0.75f * ImGui::GetMainViewport()->Size.y));
 	ImGui::BeginChild("Tree", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
 	showNode(*scene);
 	ImGui::EndChild();
@@ -334,11 +384,12 @@ static void drawInventory(std::vector<ItemView>& views)
 	if (!hasItem(chosen))
 		chosen = inventory.empty() ? NO_ITEM : inventory.front();
 
-	beginWindow("Inventory", 1.0f, 1.0f, 850.0f);		// beside the task, because it shows the recipe
+	beginWindow("Inventory", 1.0f, 1.0f, 870.0f);		// beside the task, because it shows the recipe
 	showTitle("Inventory", 34.0f);
 	float slot = 92.0f * getScale();
+	float space = ImGui::GetStyle().ItemSpacing.x;
 
-	ImGui::BeginChild("Items", ImVec2(5.4f * slot, 4.7f * slot));
+	ImGui::BeginChild("Items", ImVec2(5.0f * slot + 5.0f * space, 4.7f * slot));
 	if (inventory.empty())
 		ImGui::TextWrapped("Empty. The things you find on the island will be here.");
 	for (size_t i = 0; i < inventory.size(); i++)
@@ -358,15 +409,17 @@ static void drawInventory(std::vector<ItemView>& views)
 	ImGui::BeginChild("Chosen", ImVec2(0.0f, 4.7f * slot));
 	if (chosen != NO_ITEM)
 	{
-		ImGui::Dummy(ImVec2(2.4f * slot, 2.4f * slot));
+		float size = std::min(2.4f * slot, ImGui::GetContentRegionAvail().x);
+		ImGui::Dummy(ImVec2(size, size));
 		addItemView(views, chosen);
 		showTitle(ITEMS[chosen].name, 26.0f);
 		ImGui::TextWrapped("%s", ITEMS[chosen].description);
 
-		if (ImGui::Button(heldItem == chosen ? "Put away" : "Hold", ImVec2(1.8f * slot, 0.0f)))
+		float half = (ImGui::GetContentRegionAvail().x - space) / 2.0f;
+		if (ImGui::Button(heldItem == chosen ? "Put away" : "Hold", ImVec2(half, 0.0f)))
 			holdItem(heldItem == chosen ? NO_ITEM : chosen);
 		ImGui::SameLine();
-		if (ImGui::Button("Use", ImVec2(1.4f * slot, 0.0f)))
+		if (ImGui::Button("Use", ImVec2(half, 0.0f)))
 		{
 			gameState = PLAYING;		// first, because the last ingredient changes the state again
 			useItem(chosen);
@@ -457,10 +510,10 @@ void drawGui()
 		drawInfoWindow();
 		drawTaskWindow();
 		drawInventory(itemViews);
+		drawMessage();
 		break;
 	case PAUSED:
 		drawInfoWindow();
-		drawTaskWindow();
 		drawPauseWindow();
 		drawMessage();
 		break;

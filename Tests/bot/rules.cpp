@@ -1,4 +1,6 @@
 // One test for each rule of the assignment that can be measured. usage: bot rules <name> [seed]
+#include "imgui/imgui.h"
+#include "imgui/imgui_internal.h"
 #include "play.hpp"
 #include <algorithm>
 #include <cmath>
@@ -29,7 +31,7 @@
 
 // ---------- helpers
 
-static const char* CAMPERS[] = { "Gwen (normal)", "Duncan (hard, everything is 20% faster)" };
+static const char* CAMPERS[] = { "Gwen (normal)", "Duncan (hard)" };
 static const char* SCENES[] = { "", "Scene 1: Camp Wawanakwa", "Scene 2: Chef's kitchen" };
 
 static void toMenu()
@@ -355,24 +357,32 @@ static void useWithMouse(int item)
 	step();
 }
 
-static void tryFlag(int task, const char* name)
+// A flag is taken by touching it (1.25 m) or with E from 3.5 m
+static void tryFlag(int task, const char* name, bool withKey)
 {
 	glm::vec3 flag = scene->find(name)->getWorldPosition();
 	for (float angle = 0; angle < 360; angle += 45)
-		for (float distance : { 12.0f, 5.0f, 2.0f, 1.3f })
+		for (float distance : { 12.0f, 5.0f, 3.55f, 3.4f, 2.0f, 1.3f })
 		{
 			glm::vec3 p = flag + glm::vec3(std::cos(glm::radians(angle)), 0, std::sin(glm::radians(angle))) * distance;
 			p.y = std::max(getGroundHeight(p.x, p.z), 0.0f) + 3.0f * (task == TASK_BLUE_FLAG);
 			if (!isFreePlace(p)) continue;
 			hideEnemies(); player.hearts = 3; heldItem = NO_ITEM;
 			place(p); step(0.001);
-			key(GLFW_KEY_E, true); step(0.001); key(GLFW_KEY_E, false); step(0.001);
+			bool inReach = glm::distance(glm::vec2(player.node->position.x, player.node->position.z), glm::vec2(flag.x, flag.z)) < 3.5f && std::abs(flag.y - player.node->position.y) < 3.5f;
+			check(inReach == (getHint() == std::string("E: take the ") + name), std::string("wrong hint near ") + name + " at " + std::to_string(distance));
+			if (!inReach) { key(GLFW_KEY_E, true); step(0.001); key(GLFW_KEY_E, false); step(0.001); }
 			check(currentTask == task && scene->find(name)->visible && !hasItem(task), std::string(name) + " was taken from too far away: " + std::to_string(distance));
 		}
-	glm::vec3 p = flag + glm::vec3(1.0f, 0, 0.6f); p.y = std::max(getGroundHeight(p.x, p.z), 0.2f) + 0.001f;
+	glm::vec3 p = flag + (withKey ? glm::vec3(-1.6f, 0, 1.2f) : glm::vec3(1.0f, 0, 0.6f)); p.y = std::max(getGroundHeight(p.x, p.z), 0.2f) + 0.001f;
 	std::string oldText = getTaskText(), oldTitle = getTaskTitle();
 	messageTime = 0;
 	place(p); step(0.001);
+	if (withKey)
+	{
+		check(currentTask == task, "taken without E from 2 m");
+		key(GLFW_KEY_E, true); step(0.001); key(GLFW_KEY_E, false);
+	}
 	check(currentTask == task + 1 && hasItem(task) && heldItem == task && !scene->find(name)->visible, std::string(name) + " was not taken");
 	check(getTaskText() != oldText && getTaskTitle() != oldTitle && messageTime > 1, "the next task is not shown");
 	check(player.hearts == 3, "a flag does not fill the hearts");
@@ -381,14 +391,16 @@ static void tryFlag(int task, const char* name)
 	for (int number = 1; number <= 3; number++)
 	{
 		glm::vec3 c = scene->find("Catapult " + std::to_string(number))->position;
-		for (float distance : { 20.0f, 6.0f, 3.0f, 1.9f })
+		for (float distance : { 20.0f, 7.0f, 6.2f, 5.8f, 3.0f, 1.9f })
 			for (float angle : { 0.0f, 90.0f, 180.0f, 270.0f })
 			{
 				glm::vec3 q = c + glm::vec3(std::cos(glm::radians(angle)), 0, std::sin(glm::radians(angle))) * distance;
 				q.y = std::max(getGroundHeight(q.x, q.z), 0.2f) + 0.001f;
-				if (!isFreePlace(q) || glm::distance(glm::vec2(q.x, q.z), glm::vec2(scene->find(ITEMS[number - 1].name)->getWorldPosition().x, scene->find(ITEMS[number - 1].name)->getWorldPosition().z)) < 1.4f) continue;
+				if (!isFreePlace(q) || glm::distance(glm::vec2(q.x, q.z), glm::vec2(scene->find(ITEMS[number - 1].name)->getWorldPosition().x, scene->find(ITEMS[number - 1].name)->getWorldPosition().z)) < (number == currentTask + 1 ? 3.6f : 1.4f)) continue;		// there E takes the flag
 				place(q); step(0.001);
-				bool works = number == task + 1 && distance < 2.8f;
+				glm::vec3 now = player.node->position - c;
+				if (std::abs(glm::length(glm::vec2(now.x, now.z)) - 6.0f) < 0.05f) continue;		// pushed to the edge of the reach
+				bool works = number <= task + 1 && glm::length(glm::vec2(now.x, now.z)) < 6.0f && std::abs(now.y) < 3.5f;		// also the catapults of the flags before
 				check(works == (getHint().find("catapult") != std::string::npos), "wrong hint at catapult " + std::to_string(number));
 				if (works) continue;
 				key(GLFW_KEY_E, true); step(0.001); key(GLFW_KEY_E, false);
@@ -438,9 +450,9 @@ static void testTasks()
 			for (int i = 0; i < 30; i++) { step(); if (i == 10) key(GLFW_KEY_E, true); } key(GLFW_KEY_E, false);
 			check(currentTask == TASK_RED_FLAG && scene->find(later)->visible && inventory.empty(), std::string("taken in the wrong task: ") + later);
 		}
-		tryFlag(TASK_RED_FLAG, "Red flag");
-		tryFlag(TASK_BLUE_FLAG, "Blue flag");
-		tryFlag(TASK_GOLDEN_FLAG, "Golden flag");
+		tryFlag(TASK_RED_FLAG, "Red flag", camper == DUNCAN);
+		tryFlag(TASK_BLUE_FLAG, "Blue flag", camper == DUNCAN);
+		tryFlag(TASK_GOLDEN_FLAG, "Golden flag", camper == DUNCAN);
 
 		// The key
 		check(scene->find("Key")->visible, "the key does not appear");
@@ -780,7 +792,14 @@ static void testBarrels()
 							near(glm::length(d) * 60, BARREL_SPEEDS[t.task] * faster, 0.05f, "speed of a barrel");
 							near(glm::dot(glm::normalize(d), getRollingWay(t)), 1, 0.001f, "direction of a barrel");
 							near(std::remainder(b->rotation.z - oldTurn[b.get()].z, 360.0f), glm::degrees(glm::length(d) / 0.4f), 0.2f, "a barrel must turn by way / radius");
-							near(b->position.y - getGroundHeight(b->position.x, b->position.z), 0.4f, 0.001f, "a barrel must touch the ground");
+							float hop = 0;		// a parabola, 1.4 m high, over the rows of spikes
+							for (float along : { 26.0f, 68.0f, 34.0f, 66.0f })
+								if (t.trail == (along == 26 || along == 68 ? ALLEY_1 : MOUNTAIN_3) && along < t.stage && along > t.hurdle)
+								{
+									glm::vec3 row = b->position - getTrailPlace(t.trail, along, 0); row.y = 0;
+									hop = std::max(hop, 1.4f * (1 - glm::length(glm::dot(row, getRollingWay(t))) * glm::length(glm::dot(row, getRollingWay(t))) / 4));
+								}
+							near(b->position.y - getGroundHeight(b->position.x, b->position.z), 0.4f + hop, 0.01f, "a barrel must roll on the ground or jump over spikes");
 							rolled[g]++;
 						}
 						old[b.get()] = b->position; oldTurn[b.get()] = b->rotation;
@@ -1146,7 +1165,7 @@ static void testDamagedSave(unsigned seed)
 {
 	std::mt19937 random(seed);
 	std::remove("savegame.txt");
-	step();
+	for (int i = 0; i < 5; i++) step();		// the menu finds its place in the first frames
 	check(click("Load game"), "no load button"); check(gameState == MENU && messageText.find("no saved game") != std::string::npos, "a missing file is not noticed");
 	startScene(CAMP);
 	pressOnce(GLFW_KEY_F9); check(gameState == PLAYING && messageText.find("no saved game") != std::string::npos, "a missing file is not noticed in the game");
@@ -1233,17 +1252,19 @@ static void testLoadLater()
 
 static void testScenes(int count)
 {
-	long first = 0;
+	// The two scenes need different amounts of memory, so compare the highest value of the second quarter with that of the last one
+	long before = 0, after = 0;
 	for (int i = 0; i < count; i++)
 	{
 		startScene(i % 3 == 0 ? KITCHEN : CAMP, i % 2);
 		for (int k = 0; k < 5; k++) step();
 		if (i % 7 == 0) { drawing = true; step(); drawing = false; }
-		if (i == count / 4) first = getMemory();
+		if (i >= count / 4 && i < count / 2) before = std::max(before, getMemory());
+		if (i >= count * 3 / 4) after = std::max(after, getMemory());
 		if (i % 25 == 0) std::cout << "scene " << i << ": " << getMemory() / 1024 << " MB" << std::endl;
 	}
-	std::cout << count << " scenes, memory after a quarter " << first / 1024 << " MB, at the end " << getMemory() / 1024 << " MB" << std::endl;
-	check(getMemory() - first < 12 * 1024, "the memory grows");
+	std::cout << count << " scenes, highest memory in the second quarter " << before / 1024 << " MB, in the last quarter " << after / 1024 << " MB" << std::endl;
+	check(after - before < 12 * 1024, "the memory grows");
 }
 
 // ---------- R68 to R73, R89: windows of every size in every state
@@ -1260,6 +1281,145 @@ static void toState(GameState wanted)
 	if (wanted == LOST) { player.hearts = 0; step(); }
 	if (wanted == WON) { currentTask = TASKS_DONE; taskWasChanged = true; gameState = WON; step(); }
 	check(gameState == wanted, "state " + std::to_string(wanted) + " was not reached");
+}
+
+// What happens at each flag and catapult, in each task, with E and by touching?
+static void testFlagsAndCatapults()
+{
+	for (int task = TASK_RED_FLAG; task <= TASK_CABIN; task++)
+		for (int flag = RED_FLAG; flag <= GOLDEN_FLAG; flag++)
+			for (bool withKey : { true, false })
+			{
+				startScene(CAMP); hideEnemies(); hideTraps();
+				setTask(task); for (int i = 0; i < task && i < 3; i++) { addItem(i); scene->find(ITEMS[i].name)->visible = false; }
+				glm::vec3 pole = scene->find(ITEMS[flag].name)->getWorldPosition();
+				auto standAt = [&](float x, float z) { glm::vec3 p = onGround(x, z); p.y = std::max(p.y, 0.201f); place(p); step(); };
+				standAt(pole.x + (withKey ? 2.0f : 0.9f), pole.z);
+				if (withKey) { pressOnce(GLFW_KEY_E); step(); }
+				check(currentTask == task + (task == flag), "flag " + std::to_string(flag + 1) + (withKey ? " with E" : " touched") + " in task " + std::to_string(task + 1) + ": now task " + std::to_string(currentTask + 1));
+				check(hasItem(flag) == (flag <= task && !(task == TASK_CABIN && flag > 2)), "the wrong flag is in the inventory");
+
+				if (player.flightTime > 0) { check(flag < task, "thrown away too early"); continue; }		// E was close enough to the catapult
+
+				// Its catapult works if the flag was taken now or before
+				glm::vec3 c = scene->find("Catapult " + std::to_string(flag + 1))->position;
+				standAt(c.x + 1.8f, c.z); check((getHint().find("catapult") != std::string::npos) == (flag < currentTask), "wrong hint at catapult " + std::to_string(flag + 1) + " in task " + std::to_string(currentTask + 1) + ": '" + getHint() + "', player at " + std::to_string(player.node->position.x) + " " + std::to_string(player.node->position.y) + " " + std::to_string(player.node->position.z) + ", catapult at " + std::to_string(c.x) + " " + std::to_string(c.y) + " " + std::to_string(c.z) + " started in task " + std::to_string(task + 1) + (withKey ? " with E" : " by touch"));
+				pressOnce(GLFW_KEY_E); step();
+				check((player.flightTime > 0) == (flag < currentTask), "catapult " + std::to_string(flag + 1) + " in task " + std::to_string(currentTask + 1) + ": flies " + std::to_string(player.flightTime > 0));
+			}
+}
+
+// The gates of the lagoon and the mountain are closed until it is their turn, and nobody can jump over them
+static void testGates(unsigned seed)
+{
+	std::mt19937 random(seed);
+	for (int task = TASK_RED_FLAG; task <= TASK_CABIN; task++)
+		for (int trail : { ALLEY_1, LAGOON_PATH, MOUNTAIN_1 })
+		{
+			int opens = trail == ALLEY_1 ? TASK_RED_FLAG : trail == LAGOON_PATH ? TASK_BLUE_FLAG : TASK_GOLDEN_FLAG;
+			startScene(CAMP); hideEnemies(); hideTraps(); setTask(task); step();
+			int passed = 0;
+			for (int attempt = 0; attempt < 12; attempt++)
+			{
+				glm::vec3 start = getTrailPlace(trail, -5, -3.0f + random() % 7), end = getTrailPlace(trail, 6, -3.0f + random() % 7);
+				start.y = std::max(getGroundHeight(start.x, start.z), 0.0f) + 0.01f;
+				if (!isFreePlace(start)) continue;
+				player.hearts = 3; placeLookingAt(start, end); step();
+				if (glm::distance(start, getTrailPlace(trail, 0.5f, 0)) < 5.8f) check((getHint().find("still closed") != std::string::npos) == (task < opens), "wrong hint at a gate");
+				key(GLFW_KEY_W, true); key(GLFW_KEY_LEFT_SHIFT, attempt % 2);
+				float farthest = -100;
+				for (int i = 0; i < 240; i++)
+				{
+					if (random() % 12 == 0) tap(GLFW_KEY_SPACE);
+					if (i % 20 == 0) { int side = random() % 6; key(GLFW_KEY_A, side == 0); key(GLFW_KEY_D, side == 1); }
+					step();
+					glm::vec3 q = player.node->position, middle = getTrailPlace(trail, getPlaceOnTrail(trail, q), 0);
+					if (glm::distance(glm::vec2(q.x, q.z), glm::vec2(middle.x, middle.z)) < 5.0f) farthest = std::max(farthest, getPlaceOnTrail(trail, q));
+				}
+				releaseKeys();
+				passed += farthest > 1.6f;
+			}
+			check(task < opens ? passed == 0 : passed > 6, "gate of trail " + std::to_string(trail) + " in task " + std::to_string(task + 1) + ": passed " + std::to_string(passed) + " of 12 times");
+		}
+}
+
+// Nothing can be taken through a wall: from every free place in reach, the way from the chest to the item is free
+static void testReach()
+{
+	for (int s : { CAMP, KITCHEN })
+	{
+		startScene(s); hideEnemies();
+		for (int item = RED_FLAG; item <= LAST_INGREDIENT; item++)
+		{
+			Node* node = scene->find(ITEMS[item].name);
+			if (node == nullptr) continue;
+			glm::vec3 goal = node->getWorldPosition(); if (item <= GOLDEN_FLAG) goal.y -= 1.5f;
+			std::vector<Triangle> triangles;
+			std::function<void(const Node&)> visit = [&](const Node& n)
+			{
+				if (&n == node || &n == player.node || n.name == "Enemies") return;
+				if (n.solid == SOLID) addTriangles(n, { goal - glm::vec3(4), goal + glm::vec3(4) }, triangles);
+				for (auto& c : n.children) visit(*c);
+			};
+			visit(*scene);
+			int looked = 0, blocked = 0;
+			float reach = item <= GOLDEN_FLAG ? 3.5f : 1.9f;
+			for (float x = -reach; x <= reach; x += 0.1f) for (float z = -reach; z <= reach; z += 0.1f)
+			{
+				if (x * x + z * z >= reach * reach) continue;
+				glm::vec3 p = onGround(goal.x + x, goal.z + z); if (s == CAMP) p.y = std::max(p.y, 0.21f);
+				if (!isFreePlace(p)) continue;
+				if (s == KITCHEN && (std::abs(p.x) > 38.5f || p.z > 8.5f || p.z < -26.6f)) continue;		// behind the outer walls
+				looked++;
+				glm::vec3 from = p + glm::vec3(0, 1.5f, 0), way = goal + glm::vec3(0, 0.1f, 0) - from;
+				for (const Triangle& t : triangles)
+				{
+					glm::vec3 e1 = t.b - t.a, e2 = t.c - t.a, q = glm::cross(way, e2); float d = glm::dot(e1, q);
+					if (std::abs(d) < 1e-7f) continue;
+					glm::vec3 r = from - t.a; float u = glm::dot(r, q) / d; glm::vec3 w = glm::cross(r, e1); float v = glm::dot(way, w) / d, k = glm::dot(e2, w) / d;
+					bool isPole = item <= GOLDEN_FLAG && glm::length(glm::vec2((from + way * k).x - goal.x, (from + way * k).z - goal.z)) < 0.4f;
+					if (!isPole && u >= 0 && v >= 0 && u + v <= 1 && k > 0.02f && k < 0.9f) { blocked++; if (blocked <= 3) std::cout << "    from " << p.x << " " << p.y << " " << p.z << " something is in the way at " << (from + way * k).x << " " << (from + way * k).y << " " << (from + way * k).z << std::endl; break; }
+				}
+			}
+			std::cout << ITEMS[item].name << ": " << looked << " places in reach, " << blocked << " behind something" << std::endl;
+			check(looked > 20, std::string("too few places around ") + ITEMS[item].name);
+			check(blocked == 0, std::string(ITEMS[item].name) + " can be taken through something from " + std::to_string(blocked) + " places");
+		}
+	}
+}
+
+// F5 and F9 work while playing, in the inventory and in the pause
+static void testSaveKeys()
+{
+	for (GameState state : { PLAYING, INVENTORY, PAUSED })
+	{
+		startScene(CAMP); hideEnemies(); hideTraps();
+		glm::vec3 there = onGround(3, 30); place(there); step();
+		if (state == INVENTORY) tap(GLFW_KEY_I);
+		if (state == PAUSED) tap(GLFW_KEY_ESCAPE);
+		check(gameState == state, "wrong state before saving");
+		messageTime = 0; tap(GLFW_KEY_F5);
+		check(gameState == state && messageTime > 0, "no message after saving");
+		gameState = PLAYING; place(onGround(-6, 40)); step();
+		if (state == INVENTORY) tap(GLFW_KEY_I);
+		if (state == PAUSED) tap(GLFW_KEY_ESCAPE);
+		tap(GLFW_KEY_F9); while (gameState == LOADING) step(); step();
+		check(glm::distance(player.node->position, there) < 0.3f, "F9 did not bring back the saved place");
+	}
+}
+
+// The recipe can always be finished, no matter where the last ingredient was and where Chef is
+static void testRecipe(unsigned seed)
+{
+	for (int item = FIRST_INGREDIENT; item <= LAST_INGREDIENT; item++)
+	{
+		toMenu();
+		Result r = playRecipe((seed + item) % 2, item, 100 * seed + item);
+		std::cout << "last " << ITEMS[item].name << ": " << (r.won ? "won" : "NOT WON ") << r.problem << ", " << (int)r.seconds << " s, deaths " << r.deaths << std::endl;
+		check(r.won, "the recipe was not finished: " + r.problem);
+		step();
+		if (r.won) click("Main menu (Enter)");
+	}
 }
 
 // Is there anything outside of the walls from which somebody could jump over them, and so miss the traps?
@@ -1339,12 +1499,12 @@ static void testSizes()
 		toState((GameState)s);
 		for (auto& size : SIZES)
 		{
-			resize(size[0], size[1]);
+			if (size[0] >= 300 && size[1] >= 200) resizeWindow(size[0], size[1]); else resize(size[0], size[1]);
 			drawing = true; step(); if (gameState == s) step(); drawing = false;
 			if (s != LOADING) check(gameState == s, "a new size changes the state");
 			check(window.getWidth() == size[0] && window.getHeight() == size[1], "wrong window size");
 		}
-		resize(1280, 720); step();
+		resizeWindow(1280, 720); step();
 	}
 }
 
@@ -1364,6 +1524,138 @@ static void testLong(int seconds)
 	}
 	std::cout << seconds << " s of one game, state " << gameState << ": memory after a quarter " << first / 1024 << " MB, at the end " << getMemory() / 1024 << " MB, game time " << gameTime << std::endl;
 	check(getMemory() - first < 5 * 1024, "the memory grows");
+}
+
+
+// ---------- bugs that the code review found
+
+// The flags in the inventory have their models in both scenes, also after loading and after a new try
+static void testItemModels()
+{
+	auto checkModels = [](const char* when) { for (int item : inventory) check(getModel(ITEMS[item].file, ITEMS[item].textures)->mesh != nullptr, std::string(ITEMS[item].name) + " has no model " + when); };
+	startScene(CAMP);
+	for (int i = RED_FLAG; i <= KEY; i++) addItem(i);
+	setTask(TASK_CABIN); hideEnemies(); hideTraps();
+	place(onGround(14.3f, -0.2f)); step();
+	for (int i = 0; i < 3 && !doorOpen; i++) tap(GLFW_KEY_E);
+	check(doorOpen, "the door does not open");
+	for (int i = 0; i < 600 && gameState == PLAYING; i++) step();
+	waitForScene(); tap(GLFW_KEY_ENTER);
+	check(currentScene == KITCHEN && gameState == PLAYING && hasItem(GOLDEN_FLAG), "not in the house with the flags");
+	checkModels("after walking in");
+	pressOnce(GLFW_KEY_F5); step(); pressOnce(GLFW_KEY_F9); waitForScene(); step(); checkModels("after F9");
+	player.hearts = -1; step(); step(); click("Try again from the last checkpoint"); waitForScene(); step(); checkModels("after a new try");
+}
+
+// A player who still blinks after a hit is not hidden during the whole flight
+static void testFlightBlinking()
+{
+	startScene(CAMP);
+	for (int n = 0; n < 24; n++)
+	{
+		hideEnemies(); setTask(TASK_BLUE_FLAG);
+		glm::vec3 p = scene->find("Catapult 1")->position + glm::vec3(0, 0, -2.4f); p.y = getGroundHeight(p.x, p.z) + 0.001f;
+		place(p); player.hearts = 3; player.invulnerableTime = 1.5f;
+		for (int i = 0; i < 3 + n; i++) step();
+		tap(GLFW_KEY_E);
+		int hidden = 0, all = 0;
+		while (player.flightTime > 0 && all < 1000) { all++; hidden += !player.node->find("Body")->visible; step(); }
+		check(all > 250 && hidden < 45, "the player is hidden in " + std::to_string(hidden) + " of " + std::to_string(all) + " frames of the flight");
+	}
+}
+
+// Moving the mouse while a window is open does not turn the camera later
+static void testMouseJump()
+{
+	startScene(CAMP); hideEnemies(); place(onGround(0, 28)); mouse(300, 300); step(); step();
+	glm::vec3 before = camera.viewDirection;
+	tap(GLFW_KEY_ESCAPE); mouse(900, 300); step(); mouseButton(GLFW_MOUSE_BUTTON_RIGHT, true); step();
+	tap(GLFW_KEY_ESCAPE); step(); step();
+	check(glm::dot(glm::normalize(before), glm::normalize(camera.viewDirection)) > 0.999f, "the camera jumps after a window was closed");
+	mouse(960, 300); step(); step();
+	check(glm::dot(glm::normalize(before), glm::normalize(camera.viewDirection)) < 0.999f, "the right button does not turn the camera any more");
+	mouseButton(GLFW_MOUSE_BUTTON_RIGHT, false);
+}
+
+// The long tree of the scene stays on the screen and has a scroll bar
+static void testTree()
+{
+	startScene(CAMP); hideEnemies(); hideTraps();
+	for (const char* n : { "Scene", "Environment", "Plants" }) { for (int i = 0; i < 40; i++) step(); check(click(n), std::string("no line in the tree: ") + n); }
+	for (int i = 0; i < 40; i++) step();
+	bool scrollBar = false;
+	for (ImGuiWindow* w : ImGui::GetCurrentContext()->Windows)
+		if (w->WasActive && std::string(w->Name).find("Info") == 0) { scrollBar = scrollBar || w->ScrollbarY; check(w->Pos.y + w->Size.y <= window.getHeight() + 1, std::string("ends below the screen: ") + w->Name); }
+	check(scrollBar, "the tree has no scroll bar");
+}
+
+// Chef comes closer also when the player stands on high furniture that is hollow
+static void testHighPlayer()
+{
+	startScene(KITCHEN); hideTraps();
+	for (glm::vec3 p : { glm::vec3(-9.5f, 3.002f, -25.9f), glm::vec3(9.5f, 3.002f, -25.9f), glm::vec3(-38.2f, 2.9f, -17.0f), glm::vec3(-9.5f, 0.002f, -24.0f) })
+	{
+		Node* chef = enemies->find("Chef"); chef->position = glm::vec3(0, 0, 4); chefWaitTime = 0; place(p);
+		glm::vec3 old = chef->position; float way = 0;
+		for (int i = 0; i < 180; i++) { player.hearts = 3; step(); way += glm::distance(old, chef->position); old = chef->position; }
+		check(way > 5, "Chef walks only " + std::to_string(way) + " m to a player at " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.z));
+	}
+}
+
+// Chef rests for 2 seconds after every hit
+static void testLadle()
+{
+	startScene(KITCHEN); hideTraps();
+	Node* chef = enemies->find("Chef"); glm::vec3 p(3, 0.001f, 5);
+	double last = -100; int hits = 0; float hearts = 3; player.hearts = 3;
+	for (int i = 0; i < 60 * 12; i++)
+	{
+		place(p); player.invulnerableTime = 0; player.hearts = 3; hearts = 3;
+		if (i == 0) chef->position = p + glm::vec3(1.1f, -0.001f, 0);
+		step();
+		if (player.hearts < hearts) { check(simulatedTime - last > 1.9, "Chef hits again after " + std::to_string(simulatedTime - last) + " s"); last = simulatedTime; hits++; }
+	}
+	check(hits >= 5 && hits <= 7, "hits in 12 s: " + std::to_string(hits));
+}
+
+// Hard changes of the state: scenes, loading, new tries, at every bad moment
+static void testStates(unsigned seed)
+{
+	std::mt19937 random(seed);
+	startScene(CAMP, seed % 2);
+	pressOnce(GLFW_KEY_F5); std::string campSave = readAll("savegame.txt");
+	startScene(KITCHEN, seed % 2);
+	for (int i = FIRST_INGREDIENT; i <= LAST_INGREDIENT; i += 2) { scene->find(ITEMS[i].name)->visible = false; addItem(i); }
+	step(); pressOnce(GLFW_KEY_F5); std::string kitchenSave = readAll("savegame.txt");
+	int counts[9] = {};
+	for (int n = 0; n < (getenv("N") ? atoi(getenv("N")) : 220); n++)
+	{
+		if (gameState == LOADING) waitForScene();
+		if (gameState == STORY) { if (n % 2) tap(GLFW_KEY_ENTER); else click("Let's go! (Enter)"); }
+		if (gameState == MENU) { click(SCENES[1 + random() % 2]); waitForScene(); tap(GLFW_KEY_ENTER); }
+		step();
+		if (gameState != PLAYING) { if (gameState == LOST) { click("Try again from the last checkpoint"); } else toMenu(); continue; }
+		int what = random() % 9; counts[what]++;
+		writeAll("savegame.txt", random() % 2 ? campSave : kitchenSave);
+		switch (what)
+		{
+		case 0: pressOnce(GLFW_KEY_F9); break;
+		case 1: if (!inventory.empty()) holdItem(inventory[random() % inventory.size()]); pressOnce(GLFW_KEY_F9); break;
+		case 2: tap(GLFW_KEY_ESCAPE); step(); click("Load game"); break;
+		case 3: tap(GLFW_KEY_ESCAPE); step(); click("Main menu"); step(); click(SCENES[1 + random() % 2]); break;
+		case 4: for (int k = 0; k < 6; k++) { player.hearts = -1; step(); if (gameState != LOST) { check(false, "not lost"); break; } step(); click("Try again from the last checkpoint"); waitForScene(); step(); } break;
+		case 5: player.hearts = -1; step(); step(); click("Load game"); break;
+		case 6: if (currentScene == CAMP) { setTask(TASK_CABIN); doorOpen = true; for (int k = 0; k < (int)(random() % 90); k++) step(); pressOnce(GLFW_KEY_F9); } break;		// while the door turns
+		case 7: if (currentScene == CAMP) { setTask(1 + random() % 3); throwPlayer(player.node->position); for (int k = 0; k < (int)(random() % 200); k++) step(); if (random() % 2) { pressOnce(GLFW_KEY_F5); step(); } pressOnce(GLFW_KEY_F9); } break;	// in the air
+		case 8: if (currentScene == KITCHEN) { setTask(TASK_RECIPE); if (placedIngredients == 0) for (int i = FIRST_INGREDIENT; i <= LAST_INGREDIENT; i++) if (!hasItem(i)) addItem(i); place(glm::vec3(0, 0.001f, 0.6f)); step(); tap(GLFW_KEY_I); step();
+			for (int k = 0; k < 4 && gameState == INVENTORY; k++) { click(std::string("##") + ITEMS[random() % 3 ? recipe[placedIngredients] : LAST_INGREDIENT].name); click("Use"); if (gameState == PLAYING) tap(GLFW_KEY_I); step(); }
+			if (gameState == INVENTORY) tap(GLFW_KEY_I);
+			pressOnce(random() % 2 ? GLFW_KEY_F5 : GLFW_KEY_F9); } break;
+		}
+		if (random() % 4 == 0) frame(5.0);
+		for (int k = 0; k < 5; k++) step(random() % 3 == 0 ? 5.0 : 1 / 60.0);
+	}
+	std::cout << "states:"; for (int c : counts) std::cout << " " << c; std::cout << std::endl;
 }
 
 void runRules(const std::string& name, unsigned number)
@@ -1390,6 +1682,18 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "alltraps") testEveryTrap(number < 2 ? CAMP : KITCHEN, number % 2);
 	else if (name == "blind") { startScene(CAMP, number % 2); hideEnemies(); testBlindRunner(100); }
 	else if (name == "grease") testGrease();
+	else if (name == "recipe") testRecipe(number);
+	else if (name == "flags") testFlagsAndCatapults();
+	else if (name == "itemmodels") testItemModels();
+	else if (name == "ladle") testLadle();
+	else if (name == "blinking") testFlightBlinking();
+	else if (name == "mousejump") testMouseJump();
+	else if (name == "tree") testTree();
+	else if (name == "high") testHighPlayer();
+	else if (name == "states") testStates(number);
+	else if (name == "gates") testGates(number);
+	else if (name == "reach") testReach();
+	else if (name == "savekeys") testSaveKeys();
 	else if (name == "platforms") testPlatforms();
 	else if (name == "checkpoints") testCheckpoints(number);
 	else if (name == "lights") testLights();

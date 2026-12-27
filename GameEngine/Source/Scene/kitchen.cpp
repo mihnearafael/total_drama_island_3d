@@ -151,7 +151,7 @@ static const Furniture FURNITURE[] =
 // Where the ingredients are, in the order of the table ITEMS
 static const glm::vec3 INGREDIENTS[] =
 {
-	glm::vec3(-11.1f, 1.4f, 7.1f),		// tomato, on a counter of the kitchen
+	glm::vec3(-6.5f, 1.4f, 1.1f),		// tomato, on the middle counter of the kitchen
 	glm::vec3(14.0f, 0.8f, -11.0f),		// cheese, in the south-west corner of the butchery
 	glm::vec3(-14.0f, 0.8f, -11.0f),	// fish, in the south-east corner of the freezer
 	glm::vec3(10.5f, 0.8f, -10.5f),		// egg, in the warmest corner of the boiler room

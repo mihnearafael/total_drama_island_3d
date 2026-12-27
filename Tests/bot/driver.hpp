@@ -23,6 +23,7 @@ bool click(const std::string& label);				// a real mouse click on it, false if t
 bool isMouseOn(const std::string& label);
 extern bool quitExpected;							// set it before a click on "Quit", which ends the whole program
 void resize(int width, int height);
+void resizeWindow(int width, int height);
 void shot(const std::string& name);					// one drawn frame, saved as <name>.ppm
 void check(bool condition, const char* what);			// counts and prints the failures
 void check(bool condition, const std::string& what);

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <vector>
 
 #include "../Game/game.hpp"
 #include "../Player/player.hpp"
@@ -16,6 +17,8 @@ static const int BARREL_COUNT = 14;			// on each track. They are used again afte
 static const int BARRELS_IN_ROW = 2;
 static const float LANES[] = { -4.0f, -1.5f, 1.5f, 4.0f };
 static const float CLOSE = 3.0f;			// farther barrels cannot touch the player
+static const float HOP_LENGTH = 2.0f;		// the barrels jump over the rows of spikes: meters before the middle of the row
+static const float HOP_HEIGHT = 1.4f;
 
 // The barrels leave from a stage and break at a hurdle made of logs
 struct Track
@@ -23,13 +26,14 @@ struct Track
 	int task;
 	int trail;
 	float stage, hurdle;		// meters from the start of the trail
+	std::vector<float> spikes;	// the rows of spikes on the way
 };
 
 static const Track TRACKS[] =
 {
-	{ TASK_RED_FLAG, ALLEY_1, 46.0f, 6.0f }, { TASK_RED_FLAG, ALLEY_1, 85.0f, 51.0f },
-	{ TASK_BLUE_FLAG, LAGOON_PATH, 16.0f, 1.0f },
-	{ TASK_GOLDEN_FLAG, MOUNTAIN_3, 76.0f, 8.0f }
+	{ TASK_RED_FLAG, ALLEY_1, 46.0f, 6.0f, { 26.0f } }, { TASK_RED_FLAG, ALLEY_1, 85.0f, 51.0f, { 68.0f } },
+	{ TASK_BLUE_FLAG, LAGOON_PATH, 16.0f, 1.0f, {} },
+	{ TASK_GOLDEN_FLAG, MOUNTAIN_3, 76.0f, 8.0f, { 34.0f, 66.0f } }
 };
 
 // The three stages of the 2D game: each one is faster than the one before
@@ -90,11 +94,24 @@ static void checkHit(Node& barrel, glm::vec3 velocity)
 	barrel.visible = false;
 }
 
+// How high a barrel is above the ground: a parabola over every row of spikes
+static float getHop(const Track& track, glm::vec3 place, glm::vec3 direction)
+{
+	float height = 0.0f;
+	for (float along : track.spikes)
+	{
+		// The dot product with the direction is the distance to the row, measured along the way
+		float distance = glm::dot(place - getTrailPlace(track.trail, along, 0.0f), direction) / HOP_LENGTH;
+		height = std::max(height, HOP_HEIGHT * (1.0f - distance * distance));
+	}
+	return height;
+}
+
 // Lab 5: complex animation, the barrel moves forward and turns around its own axis at the same time
-static void rollBarrel(Node& barrel, glm::vec3 velocity, float dt)
+static void rollBarrel(const Track& track, Node& barrel, glm::vec3 velocity, float dt)
 {
 	barrel.position += velocity * dt;
-	barrel.position.y = getTerrainHeight(barrel.position.x, barrel.position.z) + BARREL_RADIUS;
+	barrel.position.y = getTerrainHeight(barrel.position.x, barrel.position.z) + BARREL_RADIUS + getHop(track, barrel.position, glm::normalize(velocity));
 
 	// A wheel that rolls over a distance d turns by d / r radians
 	barrel.rotation.z = std::fmod(barrel.rotation.z + glm::degrees(glm::length(velocity) * dt / BARREL_RADIUS), 360.0f);
@@ -119,7 +136,7 @@ static void updateTrack(const Track& track, Node& group, bool addRow, float dt)
 	{
 		if (barrel->visible)
 		{
-			rollBarrel(*barrel, velocity, dt);
+			rollBarrel(track, *barrel, velocity, dt);
 			checkHit(*barrel, velocity);
 
 			// The dot product is positive when the barrel is behind the end

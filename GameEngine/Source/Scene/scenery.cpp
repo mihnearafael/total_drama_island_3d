@@ -3,7 +3,6 @@
 #include <cmath>
 
 #include "../Game/game.hpp"
-#include "../Player/player.hpp"
 #include "lights.hpp"
 #include "scene.hpp"
 #include "terrain.hpp"
@@ -29,34 +28,29 @@ struct Plant
 
 static const Plant PLANTS[] =
 {
-	{ "grass_patch", "camp", MEADOW, 2.1f, 4.5f, 0.9f, WALK_THROUGH },
-	{ "flowers", "camp", MEADOW, 3.6f, 5.0f, 0.9f, WALK_THROUGH },
+	{ "grass_patch", "camp", MEADOW, 3.4f, 4.5f, 0.9f, WALK_THROUGH },
+	{ "flowers", "camp", MEADOW, 6.0f, 5.0f, 0.9f, WALK_THROUGH },
 
-	{ "pine", "camp", GREEN_FOREST, 7.5f, 17.0f, 1.5f, SOLID },
-	{ "tree", "camp", GREEN_FOREST, 10.0f, 17.0f, 1.5f, SOLID },
-	{ "bush", "camp", GREEN_FOREST, 14.0f, 17.0f, 1.3f, SOLID },
-	{ "boulder", "rock", GREEN_FOREST, 24.0f, 17.0f, 1.6f, SOLID },
-	{ "fern", "camp", GREEN_FOREST, 11.0f, 9.0f, 1.2f, WALK_THROUGH },
-	{ "toadstools", "camp", GREEN_FOREST, 20.0f, 9.0f, 1.2f, WALK_THROUGH },
+	{ "pine", "camp", GREEN_FOREST, 9.0f, 17.0f, 1.6f, SOLID },
+	{ "tree", "camp", GREEN_FOREST, 13.0f, 17.0f, 1.6f, SOLID },
+	{ "bush", "camp", GREEN_FOREST, 20.0f, 17.0f, 1.3f, SOLID },
+	{ "boulder", "rock", GREEN_FOREST, 32.0f, 17.0f, 1.6f, SOLID },
 
-	{ "tree", "autumn", AUTUMN_FOREST, 7.0f, 17.0f, 1.6f, SOLID },
-	{ "pine", "autumn", AUTUMN_FOREST, 15.0f, 17.0f, 1.5f, SOLID },
-	{ "bush", "autumn", AUTUMN_FOREST, 12.0f, 17.0f, 1.4f, SOLID },
-	{ "boulder", "rock", AUTUMN_FOREST, 24.0f, 17.0f, 1.6f, SOLID },
-	{ "toadstools", "autumn", AUTUMN_FOREST, 18.0f, 9.0f, 1.4f, WALK_THROUGH },
+	{ "tree", "autumn", AUTUMN_FOREST, 9.0f, 17.0f, 1.7f, SOLID },
+	{ "pine", "autumn", AUTUMN_FOREST, 18.0f, 17.0f, 1.5f, SOLID },
+	{ "bush", "autumn", AUTUMN_FOREST, 20.0f, 17.0f, 1.4f, SOLID },
+	{ "boulder", "rock", AUTUMN_FOREST, 32.0f, 17.0f, 1.6f, SOLID },
 
-	{ "pine", "ice", SNOW, 7.5f, 17.0f, 1.7f, SOLID },
-	{ "bush", "ice", SNOW, 17.0f, 17.0f, 1.3f, SOLID },
-	{ "crystals", "ice", SNOW, 20.0f, 17.0f, 1.8f, SOLID },
-	{ "boulder", "rock", SNOW, 24.0f, 17.0f, 1.8f, SOLID },
+	{ "pine", "ice", SNOW, 9.0f, 17.0f, 1.8f, SOLID },
+	{ "crystals", "ice", SNOW, 27.0f, 17.0f, 1.8f, SOLID },
+	{ "boulder", "rock", SNOW, 32.0f, 17.0f, 1.8f, SOLID },
 
-	{ "palm", "sea", LAGOON_SHORE, 7.5f, 17.0f, 1.3f, SOLID },
-	{ "fern", "sea", LAGOON_SHORE, 8.0f, 9.0f, 1.3f, WALK_THROUGH },
-	{ "bush", "sea", LAGOON_SHORE, 15.0f, 17.0f, 1.2f, SOLID },
-	{ "boulder", "rock", LAGOON_SHORE, 24.0f, 17.0f, 1.4f, SOLID },
+	{ "palm", "sea", LAGOON_SHORE, 9.0f, 17.0f, 1.3f, SOLID },
+	{ "fern", "sea", LAGOON_SHORE, 14.0f, 9.0f, 1.3f, WALK_THROUGH },
+	{ "boulder", "rock", LAGOON_SHORE, 32.0f, 17.0f, 1.4f, SOLID },
 
-	{ "reeds", "sea", SHALLOW_WATER, 6.5f, 9.0f, 1.2f, WALK_THROUGH },
-	{ "lily_pads", "sea", SHALLOW_WATER, 8.0f, 9.0f, 1.2f, WALK_THROUGH }
+	{ "reeds", "sea", SHALLOW_WATER, 11.0f, 9.0f, 1.2f, WALK_THROUGH },
+	{ "lily_pads", "sea", SHALLOW_WATER, 12.0f, 9.0f, 1.2f, WALK_THROUGH }
 };
 
 static Region getRegion(float x, float z)
@@ -118,27 +112,26 @@ static const Landmark LANDMARKS[] =
 	{ "confession_cabin", "camp", 11.0f, 30.0f, 0.0f, 200.0f, 1.0f }, { "loudspeaker", "camp", 6.0f, 6.5f, 0.0f, 0.0f, 1.0f },
 	{ "gate_board", "sign_confession", 10.6f, 28.9f, 2.3f, 200.0f, 0.3f },
 	{ "tv_camera", "camp", 6.0f, 36.0f, 0.0f, -80.0f, 1.0f }, { "tv_camera", "camp", -5.0f, -2.5f, 0.0f, 30.0f, 1.0f },
-	{ "spotlight", "camp", -7.0f, 31.0f, 0.0f, 160.0f, 1.0f }, { "spotlight", "camp", 8.5f, -9.0f, 0.0f, -20.0f, 1.0f },
+	{ "spotlight", "camp", -7.0f, 31.0f, 0.0f, 160.0f, 1.0f },
 	{ "log_pile", "camp", 21.5f, -4.0f, 0.0f, 90.0f, 1.0f }, { "stump", "camp", 20.0f, -0.5f, 0.0f, 40.0f, 1.0f },
 	{ "billboard", "poster", -9.5f, 35.5f, -0.3f, -150.0f, 0.8f }, { "canoe", "camp", 11.5f, 36.0f, 0.1f, 65.0f, 1.0f },
 	{ "canoe", "camp", 13.5f, 35.0f, 0.1f, 50.0f, 1.0f }, { "umbrella", "sea", -12.5f, 38.5f, 0.0f, 20.0f, 1.0f },
-	{ "umbrella", "sea", -17.0f, 37.0f, 0.0f, 100.0f, 1.0f }, { "sand_castle", "sea", -9.0f, 41.0f, 0.0f, 30.0f, 0.8f },
+	{ "umbrella", "sea", -17.0f, 37.0f, 0.0f, 100.0f, 1.0f },
 	{ "shipwreck", "camp", 34.0f, 60.0f, 3.0f, 150.0f, 1.3f },
 
 	// Around Barrel Alley
 	{ "watch_tower", "camp", -48.0f, 37.0f, 0.0f, 180.0f, 1.6f }, { "watch_tower", "camp", -140.0f, -35.0f, 0.0f, -90.0f, 1.6f },
 	{ "watch_tower", "camp", -165.0f, -56.0f, 0.0f, 180.0f, 1.6f }, { "bear", "camp", -29.0f, 25.0f, 0.0f, 120.0f, 1.3f },
-	{ "rock_arch", "rock", -34.0f, -12.0f, 0.0f, 40.0f, 1.4f },
 
 	// Around the lagoon
 	{ "lighthouse", "sea", 60.0f, 47.0f, 0.0f, 180.0f, 1.3f }, { "giant_skull", "camp", 97.0f, -38.0f, 1.6f, 10.0f, 2.0f },
-	{ "giant_ribs", "camp", 115.0f, -40.0f, 0.4f, 15.0f, 1.5f }, { "treasure_chest", "camp", 101.5f, -33.5f, 0.0f, 20.0f, 1.3f },
+	{ "treasure_chest", "camp", 101.5f, -33.5f, 0.0f, 20.0f, 1.3f },
 	{ "rock_arch", "rock", 140.0f, 33.0f, -1.0f, 100.0f, 2.2f }, { "umbrella", "sea", 40.0f, 24.0f, 0.0f, 0.0f, 1.2f },
 
 	// The mountain
 	{ "deer", "camp", 21.0f, -24.0f, 0.0f, -100.0f, 1.2f }, { "deer", "camp", 24.0f, -29.0f, 0.0f, 20.0f, 1.0f },
 	{ "igloo", "ice", 40.0f, -115.0f, 0.0f, 0.0f, 1.6f }, { "snowman", "camp", 46.0f, -111.0f, 0.0f, 20.0f, 1.5f },
-	{ "penguin", "camp", 42.5f, -110.5f, 0.0f, -20.0f, 1.0f }, { "penguin", "camp", 43.8f, -109.6f, 0.0f, 30.0f, 0.8f }, { "penguin", "camp", 38.0f, -110.0f, 0.0f, 10.0f, 1.1f },
+	{ "penguin", "camp", 42.5f, -110.5f, 0.0f, -20.0f, 1.0f }, { "penguin", "camp", 43.8f, -109.6f, 0.0f, 30.0f, 0.8f },
 	{ "watch_tower", "ice", 109.0f, -140.0f, 0.0f, -90.0f, 1.6f }
 };
 
@@ -148,8 +141,9 @@ struct Gate
 {
 	int trail;
 	const char* sign;
+	const char* bars;		// the name of the bars that close it, or nothing. The tasks open them
 };
-static const Gate GATES[] = { { ALLEY_1, "sign_alley" }, { LAGOON_PATH, "sign_lagoon" }, { MOUNTAIN_1, "sign_mountain" } };
+static const Gate GATES[] = { { ALLEY_1, "sign_alley", nullptr }, { LAGOON_PATH, "sign_lagoon", "Bars 2" }, { MOUNTAIN_1, "sign_mountain", "Bars 3" } };
 
 // Nobody bumps into these, because they are too high or too soft
 static Node* addDecoration(Node* parent, const std::string& file, int trail, float along, float across, float height, float turn)
@@ -167,13 +161,13 @@ static void decorateTrail(Node* parent, int trail, float length)
 	std::string trophy = textures == "camp" ? "trophy" : "trophy_" + textures;
 	float wall = textures == "ice" ? 5.9f : 5.3f;		// how far the walls are from the middle
 
-	for (float along = 6.0f; along < length; along += 12.0f)
+	for (float along = 6.0f; along < length; along += 24.0f)
 	{
 		// They look towards the other wall
 		addDecoration(parent, trophy, trail, along, -wall, 5.6f, 90.0f);
-		addDecoration(parent, trophy, trail, along + 6.0f, wall, 5.6f, -90.0f);
+		addDecoration(parent, trophy, trail, along + 12.0f, wall, 5.6f, -90.0f);
 	}
-	for (float along = 12.0f; along < length; along += 24.0f)
+	for (float along = 12.0f; along < length; along += 48.0f)
 		addDecoration(parent, "pennants", trail, along, 0.0f, 6.2f, 0.0f);
 }
 
@@ -210,29 +204,9 @@ static const Traveller TRAVELLERS[] =
 	{ "shark", "sea", glm::vec3(62.0f, -0.95f, -10.0f), 8.0f, 24.0f, 0.12f, 1.2f }, { "shark", "sea", glm::vec3(90.0f, -0.95f, 17.0f), 8.0f, -26.0f, 0.12f, 1.3f },
 	{ "shark", "sea", glm::vec3(118.0f, -0.95f, -20.0f), 8.0f, 25.0f, 0.12f, 1.2f }, { "shark", "sea", glm::vec3(152.0f, -0.95f, 8.0f), 9.0f, -22.0f, 0.12f, 1.4f },
 	{ "balloon", "camp", glm::vec3(-20.0f, 56.0f, -35.0f), 62.0f, 1.5f, 2.0f, 1.6f }, { "balloon", "sea", glm::vec3(100.0f, 42.0f, 5.0f), 40.0f, -1.8f, 2.0f, 1.4f },
-	{ "cloud", "camp", glm::vec3(0.0f, 95.0f, 0.0f), 60.0f, 0.5f, 1.0f, 1.8f }, { "cloud", "camp", glm::vec3(20.0f, 105.0f, -60.0f), 130.0f, 0.4f, 1.0f, 2.4f },
-	{ "cloud", "camp", glm::vec3(-60.0f, 90.0f, -20.0f), 150.0f, -0.4f, 1.0f, 2.2f }, { "cloud", "camp", glm::vec3(60.0f, 100.0f, 40.0f), 120.0f, 0.45f, 1.0f, 2.0f },
-	{ "cloud", "camp", glm::vec3(-30.0f, 110.0f, -100.0f), 90.0f, -0.5f, 1.0f, 2.5f }, { "cloud", "camp", glm::vec3(0.0f, 88.0f, -30.0f), 210.0f, 0.3f, 1.0f, 2.6f }
+	{ "cloud", "camp", glm::vec3(20.0f, 105.0f, -60.0f), 130.0f, 0.4f, 1.0f, 2.4f }, { "cloud", "camp", glm::vec3(-60.0f, 90.0f, -20.0f), 150.0f, -0.4f, 1.0f, 2.2f },
+	{ "cloud", "camp", glm::vec3(60.0f, 100.0f, 40.0f), 120.0f, 0.45f, 1.0f, 2.0f }
 };
-
-// ---------- the weather around the player
-
-struct Weather
-{
-	const char* name;
-	const char* file;
-	const char* textures;
-	glm::vec3 speed;		// meters in a second
-};
-
-static const Weather WEATHER[] =
-{
-	{ "Snow", "snowflakes", "ice", glm::vec3(0.6f, -1.6f, 0.3f) },
-	{ "Leaves", "falling_leaves", "autumn", glm::vec3(0.9f, -0.9f, 0.4f) },
-	{ "Fireflies", "sphere", "", glm::vec3(0.4f, 0.12f, 0.3f) }
-};
-static const int WEATHER_PIECES = 40;
-static const float WEATHER_SIZE = 26.0f;		// the side of the cube around the player that they fill
 
 void buildScenery()
 {
@@ -256,33 +230,18 @@ void buildScenery()
 	{
 		Node* posts = addOnTrail(decorations, "Gate", "gate", gate.trail, 0.5f, 0.0f);
 		addObject(posts, "Board", "gate_board", gate.sign, glm::vec3(0.0f, 5.6f, 0.0f));
+		if (gate.bars != nullptr)
+			addObject(posts, gate.bars, "gate_bars", getTrailTextures(gate.trail), glm::vec3(0.0f), 0.0f, MOVING);
 	}
 	addCave(decorations);
 
 	Node* travellers = environment->addChild("Travellers");
 	for (const Traveller& t : TRAVELLERS)
 		addObject(travellers, t.file, t.file, t.textures, t.center)->scale = glm::vec3(t.size);
-
-	for (const Weather& weather : WEATHER)
-	{
-		Node* group = environment->addChild(weather.name);
-		for (int i = 0; i < WEATHER_PIECES; i++)
-			addObject(group, "Piece", weather.file, weather.textures, glm::vec3(0.0f));
-	}
-
-	// Snow and fireflies are not darker on one side, so they have the simple shader of the lamps
-	for (std::unique_ptr<Node>& flake : environment->find("Snow")->children)
-		flake->shader = lightShader.get();
-	for (std::unique_ptr<Node>& firefly : environment->find("Fireflies")->children)
-	{
-		firefly->shader = lightShader.get();
-		firefly->scale = glm::vec3(0.002f);
-		firefly->color = glm::vec3(0.95f, 1.0f, 0.45f);
-	}
 }
 
 // Every traveller goes around its center: the cosine and the sine of an angle give the place on a circle
-static void moveTravellers()
+void updateScenery()
 {
 	int i = 0;
 	for (std::unique_ptr<Node>& node : environment->find("Travellers")->children)
@@ -294,35 +253,4 @@ static void moveTravellers()
 		node->rotation.y = -degrees + (t.speed < 0.0f ? 180.0f : 0.0f);		// it looks where it goes
 		i++;
 	}
-}
-
-// The pieces fill a cube around the player. A piece that leaves the cube on one side comes back on the other side
-static void moveWeather(const Weather& weather, bool isVisible)
-{
-	Node* group = environment->find(weather.name);
-	group->visible = isVisible;
-	if (!isVisible)
-		return;
-
-	int i = 0;
-	for (std::unique_ptr<Node>& piece : group->children)
-	{
-		glm::vec3 place = glm::vec3(97.3f, 31.7f, 57.1f) * (float)i + weather.speed * (float)gameTime;
-		glm::vec3 half(WEATHER_SIZE / 2.0f);
-		piece->position = player.node->position - half + glm::mod(place - player.node->position, glm::vec3(WEATHER_SIZE));
-		piece->rotation.y = 40.0f * i + 25.0f * (float)gameTime;
-		i++;
-	}
-}
-
-void updateScenery()
-{
-	moveTravellers();
-
-	glm::vec3 place = player.node->position;
-	bool isInSnow = place.y > SNOW_LEVEL - 4.0f && place.z < -70.0f && place.x > -40.0f;
-	bool isInAutumn = place.x < -30.0f;
-	moveWeather(WEATHER[0], isInSnow);
-	moveWeather(WEATHER[1], isInAutumn && !isInSnow);
-	moveWeather(WEATHER[2], isNight && !isInSnow && !isInAutumn);
 }

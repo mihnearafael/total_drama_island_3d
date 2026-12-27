@@ -1,5 +1,5 @@
 #pragma once
 
-// Scene 2, indoors: the kitchen in Chef's cabin. 24 x 18, the door is in the south wall (+z)
+// Scene 2, indoors: the six rooms of Chef's house. The door is in the south wall (+z) of the kitchen
 void buildKitchen();
 void updateKitchen();

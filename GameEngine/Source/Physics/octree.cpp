@@ -22,6 +22,7 @@ Octree::Octree(const Box& box, const std::vector<Triangle>& allTriangles, int de
 		children[i] = std::make_unique<Octree>(Box{ corner, corner + half }, triangles, depth + 1);
 	}
 	triangles.clear();
+	triangles.shrink_to_fit();		// gives the memory back
 }
 
 void Octree::find(const Box& place, std::vector<Triangle>& found) const

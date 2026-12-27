@@ -3,7 +3,10 @@
 #include "pilot.hpp"
 #include "play.hpp"
 #include "Items/pickups.hpp"
+#include "Items/inventory.hpp"
 #include "Player/player.hpp"
+#include "Scene/scene.hpp"
+#include "Tasks/tasks.hpp"
 #include "Player/followCamera.hpp"
 #include <chrono>
 #include <iostream>
@@ -49,7 +52,17 @@ static void runScript()
 		else if (command == "player") { in >> x >> z >> a; if (!(in >> y)) y = getGroundHeight(x, z) + 0.01f; player.node->position = glm::vec3(x, y, z); player.velocity = glm::vec3(0); player.safePosition = player.node->position; player.node->rotation.y = a; resetCamera(a); }
 		else if (command == "where") { glm::vec3 p = player.node->position; std::cout << "player " << p.x << " " << p.y << " " << p.z << " hearts " << player.hearts << " ground " << player.onGround << " turn " << player.node->rotation.y << std::endl; }
 		else if (command == "free") gameState = (GameState)99;		// only the scene, without windows and without the follow camera
-		else if (command == "size") { in >> x >> y; resize((int)x, (int)y); }
+		else if (command == "play") gameState = PLAYING;
+		else if (command == "item") { int n; in >> n; addItem(n); }
+		else if (command == "hint") std::cout << "task " << currentTask + 1 << ", hint '" << getHint() << "'" << std::endl;
+		else if (command == "near")		// how far the flags and the catapults are
+			for (const char* name : { "Red flag", "Blue flag", "Golden flag", "Catapult 1", "Catapult 2", "Catapult 3" })
+			{
+				glm::vec3 d = scene->find(name)->getWorldPosition() - player.node->position;
+				std::cout << name << ": " << glm::length(glm::vec2(d.x, d.z)) << " m, " << d.y << " m higher, visible " << scene->find(name)->visible << std::endl;
+			}
+		else if (command == "task") { int n; in >> n; currentTask = n; }
+		else if (command == "size") { in >> x >> y; resizeWindow((int)x, (int)y); }
 		else if (command == "shot") { in >> text; shot(text); }
 		else if (command == "state") { std::cout << "state " << gameState << " scene " << currentScene << " time " << gameTime << " objects " << renderedObjects << std::endl; }
 		else if (!command.empty() && command[0] != '#') std::cout << "unknown command: " << command << std::endl;

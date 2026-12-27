@@ -32,6 +32,6 @@ void hurtPlayer(float damage);
 bool canBeHurt();
 
 // A catapult throws the player over the island, back to the camp
-void throwPlayer();
+void throwPlayer(glm::vec3 start);
 
 glm::vec3 getPlayerCenter();

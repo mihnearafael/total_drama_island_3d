@@ -16,6 +16,9 @@ Result playGame(int camper, int firstScene, unsigned seed);
 // Only one of the three flags, from the middle of the camp until the player has landed there again
 Result playTrial(int camper, int task, unsigned seed);
 
+// Only the recipe: all ingredients are in the inventory, the player stands where the last one was
+Result playRecipe(int camper, int lastIngredient, unsigned seed);
+
 // The rules that must hold in every frame, whatever the player does
 void checkWorld();
 

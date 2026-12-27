@@ -11,12 +11,14 @@
 #include "../Scene/scene.hpp"
 
 // The effects of the tasks only work near these distances
-static const float FLAG_DISTANCE = 1.25f;
+static const float FLAG_DISTANCE = 1.25f;		// to take a flag by touching it, like in the 2D game
+static const float FLAG_REACH = 3.5f;			// to take it with E
 static const float TAKE_DISTANCE = 1.9f;
 static const float DOOR_DISTANCE = 2.6f;
 static const float TABLE_DISTANCE = 3.0f;
-static const float CATAPULT_DISTANCE = 2.8f;
+static const float CATAPULT_DISTANCE = 6.0f;	// so that it can be used right after its flag was taken
 static const float CAMPFIRE_DISTANCE = 3.0f;
+static const float GATE_DISTANCE = 6.0f;
 
 static const float DOOR_ANGLE = -110.0f;	// degrees, when it is open
 static const float DOOR_SPEED = 80.0f;		// degrees in a second
@@ -118,6 +120,10 @@ static bool isNear(const Node* node, float distance)
 // The item that is close enough to be taken with E, or NO_ITEM
 static int getItemInReach()
 {
+	// The first three items are the three flags
+	if (currentTask <= TASK_GOLDEN_FLAG)
+		return isNear(scene->find(ITEMS[currentTask].name), FLAG_REACH) ? currentTask : NO_ITEM;
+
 	int first = currentTask == TASK_CABIN ? KEY : FIRST_INGREDIENT;
 	int last = currentTask == TASK_CABIN ? KEY : LAST_INGREDIENT;
 
@@ -139,10 +145,26 @@ static bool isAtTable()
 	return currentTask == TASK_RECIPE && isNear(scene->find("Table"), TABLE_DISTANCE);
 }
 
-// The catapult of a flag works after its flag was taken
-static bool isAtCatapult()
+// A catapult works after its flag was taken: number 1 after the first task, number 2 after the second one...
+static Node* getCatapultInReach()
 {
-	return player.flightTime <= 0.0f && isNear(scene->find("Catapult " + std::to_string(currentTask)), CATAPULT_DISTANCE);
+	for (int number = 1; number <= 3 && number <= currentTask; number++)
+	{
+		Node* catapult = scene->find("Catapult " + std::to_string(number));
+		if (player.flightTime <= 0.0f && isNear(catapult, CATAPULT_DISTANCE))
+			return catapult;
+	}
+	return nullptr;
+}
+
+// The gates of the later trials are closed
+static bool isAtClosedGate()
+{
+	for (const char* name : { "Bars 2", "Bars 3" })
+		if (isNear(scene->find(name), GATE_DISTANCE))
+			return true;
+
+	return false;
 }
 
 std::string getHint()
@@ -150,7 +172,7 @@ std::string getHint()
 	int item = getItemInReach();
 	if (item != NO_ITEM)
 		return std::string("E: take the ") + ITEMS[item].name;
-	if (isAtCatapult())
+	if (getCatapultInReach() != nullptr)
 		return "E: let the catapult throw you back to the camp";
 	if (isAtDoor() && hasItem(KEY))
 		return heldItem == KEY ? "E: use the key" : "Open the inventory (I) and use the key";
@@ -158,6 +180,8 @@ std::string getHint()
 		return std::string("E: put the ") + ITEMS[heldItem].name + " on the table. I: choose another one";
 	if (isAtTable())
 		return "Open the inventory (I) and use the right ingredient";
+	if (isAtClosedGate())
+		return std::string("This trial is still closed. ") + getTaskTitle() + ". The yellow arrow shows the way.";
 	return "";
 }
 
@@ -208,23 +232,38 @@ static void finishTask()
 	}
 }
 
+// Fills the hearts and remembers this moment. A player who loses goes on from here
+static void reachCheckpoint()
+{
+	player.hearts = 3.0f;
+	saveCheckpoint();
+}
+
+static void finishFlag()
+{
+	finishTask();
+	reachCheckpoint();
+}
+
 void interact()
 {
 	int item = getItemInReach();
+	Node* catapult = getCatapultInReach();
 
 	if (item != NO_ITEM)
 	{
 		takeItem(item);
-		if (item == KEY)
+		if (item <= GOLDEN_FLAG)
+			finishFlag();
+		else if (item == KEY)
 			showMessage("Chris", "You have the key! Chef's cabin is east of the campfire.");
 		else if (countIngredients() == INGREDIENT_COUNT)
 			finishTask();
-
 		saveCheckpoint();		// nobody has to find an ingredient twice
 	}
-	else if (isAtCatapult())
+	else if (catapult != nullptr)
 	{
-		throwPlayer();
+		throwPlayer(catapult->position + glm::vec3(0.0f, 1.5f, 0.0f));		// the player sits in its spoon
 	}
 	else if (heldItem != NO_ITEM && (isAtDoor() || isAtTable()))
 	{
@@ -285,13 +324,6 @@ void useItem(int item)
 	}
 }
 
-// Fills the hearts and remembers this moment. A player who loses goes on from here
-static void reachCheckpoint()
-{
-	player.hearts = 3.0f;
-	saveCheckpoint();
-}
-
 // The first visit lights a campfire
 static void updateCampfires()
 {
@@ -307,18 +339,27 @@ static void updateCampfires()
 	}
 }
 
+// The lagoon opens after the red flag and the mountain after the blue flag
+static void openGates()
+{
+	scene->find("Bars 2")->visible = currentTask < TASK_BLUE_FLAG;
+	scene->find("Bars 3")->visible = currentTask < TASK_GOLDEN_FLAG;
+}
+
 void updateTasks(float dt)
 {
 	// A flag is taken by touching it, like in the 2D game
 	if (currentTask <= TASK_GOLDEN_FLAG && isNear(scene->find(ITEMS[currentTask].name), FLAG_DISTANCE))
 	{
 		takeItem(currentTask);
-		finishTask();
-		reachCheckpoint();
+		finishFlag();
 	}
 
 	if (currentScene == CAMP)
+	{
 		updateCampfires();
+		openGates();
+	}
 
 	// The door turns around its hinges. When it is open, the second scene starts to load
 	if (currentTask == TASK_CABIN && doorOpen)

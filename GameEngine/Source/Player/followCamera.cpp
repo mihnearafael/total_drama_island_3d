@@ -1,5 +1,6 @@
 #include "followCamera.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "imgui/imgui.h"
@@ -47,11 +48,14 @@ static void rotateCamera()
 
 	double mouseX, mouseY;
 	window.getMousePos(mouseX, mouseY);
-	if (window.isMousePressed(GLFW_MOUSE_BUTTON_RIGHT))
+	static bool wasPressed = false;
+	bool isPressed = window.isMousePressed(GLFW_MOUSE_BUTTON_RIGHT);
+	if (isPressed && wasPressed)
 	{
 		camera.rotateOy(MOUSE_SPEED * (float)(lastMouseX - mouseX));
 		tiltCamera(MOUSE_SPEED * (float)(lastMouseY - mouseY));
 	}
+	wasPressed = isPressed;
 	lastMouseX = mouseX;
 	lastMouseY = mouseY;
 }

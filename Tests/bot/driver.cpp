@@ -145,6 +145,19 @@ void mouse(double x, double y) { mouseX = x; mouseY = y; cursorCallback(window.g
 void mouseButton(int b, bool down) { buttonCallback(window.getWindow(), b, down ? GLFW_PRESS : GLFW_RELEASE, 0); }
 void resize(int width, int height) { sizeCallback(window.getWindow(), width, height); }
 
+// Asks the system for another window size and waits until it has changed
+void resizeWindow(int width, int height)
+{
+	glfwSetWindowSize(window.getWindow(), width, height);
+	for (int i = 0; i < 100 && (window.getWidth() != width || window.getHeight() != height); i++)
+		glfwWaitEventsTimeout(0.01);
+	check(window.getWidth() == width && window.getHeight() == height, "the window did not take the size " + std::to_string(width) + " x " + std::to_string(height));
+	bool before = drawing;
+	drawing = true;		// the picture gets its new size when a frame is shown
+	frames(3);
+	drawing = before;
+}
+
 void shot(const std::string& name)
 {
 	shotName = name;

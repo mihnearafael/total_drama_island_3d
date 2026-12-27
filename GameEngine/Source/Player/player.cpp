@@ -1,5 +1,6 @@
 #include "player.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "../Enemies/traps.hpp"
@@ -104,10 +105,10 @@ bool canBeHurt()
 	return player.invulnerableTime <= 0.0f && player.flightTime <= 0.0f;
 }
 
-void throwPlayer()
+void throwPlayer(glm::vec3 start)
 {
 	player.flightTime = FLIGHT_TIME;
-	player.flightStart = player.node->position;
+	player.flightStart = start;
 	player.velocity = glm::vec3(0.0f);
 }
 
@@ -164,6 +165,11 @@ static void updateFlashlight()
 
 void updatePlayer(float dt)
 {
+	// After a hit the player blinks
+	player.invulnerableTime = std::max(0.0f, player.invulnerableTime - dt);
+	for (const char* part : { "Body", "LeftLeg", "RightLeg" })
+		player.node->find(part)->visible = std::fmod(player.invulnerableTime, 0.2f) < 0.12f;
+
 	if (player.flightTime > 0.0f)
 	{
 		fly(dt);
@@ -208,11 +214,6 @@ void updatePlayer(float dt)
 		player.node->position = player.safePosition;
 		player.velocity = glm::vec3(0.0f);
 	}
-
-	// After a hit the player blinks
-	player.invulnerableTime = std::max(0.0f, player.invulnerableTime - dt);
-	for (const char* part : { "Body", "LeftLeg", "RightLeg" })
-		player.node->find(part)->visible = std::fmod(player.invulnerableTime, 0.2f) < 0.12f;
 
 	if (currentScene == CAMP)
 		updateFlashlight();
