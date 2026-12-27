@@ -69,6 +69,9 @@ void updateCamera()
 	float distance = getFreeDistance(head, -camera.viewDirection, CAMERA_DISTANCE, 0.25f);
 	camera.position = head - camera.viewDirection * distance;
 
+	// getFreeDistance() measures the way to the ground straight down. On a steep slope the ground is closer than that
+	camera.position.y = std::max(camera.position.y, getGroundHeight(camera.position.x, camera.position.z) + 0.15f);
+
 	// Too close: the player is hidden, otherwise we would see it from the inside
 	player.node->visible = distance > 1.5f;
 }

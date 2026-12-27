@@ -38,6 +38,7 @@ void startGui()
 	ImGui::GetIO().Fonts->AddFontFromFileTTF("Resources/Fonts/Lato-Heavy.ttf");
 	signFont = ImGui::GetIO().Fonts->AddFontFromFileTTF("Resources/Fonts/LuckiestGuy-Regular.ttf");
 	ImGui_ImplGlfw_InitForOpenGL(window.getWindow(), true);
+	glfwSetWindowSizeLimits(window.getWindow(), 640, 360, GLFW_DONT_CARE, GLFW_DONT_CARE);		// smaller letters cannot be read
 	ImGui_ImplOpenGL3_Init("#version 330 core");
 
 	// Colors of a wooden sign
@@ -128,7 +129,7 @@ static void drawBackground()
 
 static void showControls()
 {
-	ImGui::Text("W A S D - run, Shift - sprint, Space - jump, again in the air - double jump");
+	ImGui::TextWrapped("W A S D - run, Shift - sprint, Space - jump, again in the air - double jump");
 	ImGui::Text("Arrows or right mouse button - turn the camera");
 	ImGui::Text("E - take or use, I - inventory, Esc - pause");
 	ImGui::Text("F5 - save, F9 - load");
@@ -140,10 +141,9 @@ static void quitGame()
 }
 
 // The picture and the name of a camper. The chosen one has a golden frame
-static void drawCamper(const char* name, const char* picture, int camper)
+static void drawCamper(const char* name, const char* picture, int camper, float width)
 {
 	ImVec2 place = ImGui::GetCursorScreenPos();
-	float width = 200.0f * getScale();
 	float frame = 5.0f * getScale();
 	ImVec2 corner(place.x + width, place.y + 1.2f * width);
 	bool chosen = character == camper;
@@ -174,9 +174,10 @@ static void drawMenu()
 	float half = 14.0f * getScale();
 	ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(middle - half, place.y), ImVec2(middle + half, ImGui::GetMainViewport()->Size.y), IM_COL32(84, 54, 32, 255));
 
-	drawCamper("Gwen (normal)", "card_gwen", GWEN);
+	float width = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2.0f;		// two pictures side by side
+	drawCamper("Gwen (normal)", "card_gwen", GWEN, width);
 	ImGui::SameLine();
-	drawCamper("Duncan (hard)", "card_duncan", DUNCAN);
+	drawCamper("Duncan (hard)", "card_duncan", DUNCAN, width);
 
 	if (wideButton("Scene 1: Camp Wawanakwa"))
 		startNewGame(CAMP);
@@ -190,7 +191,7 @@ static void drawMenu()
 	ImGui::PushFont(nullptr, 15.0f);
 	ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
 	ImGui::BeginChild("Controls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_AutoResizeY);
-	ImGui::Text("With Duncan the traps, the barrels and Chef are 20%% faster.");
+	ImGui::TextWrapped("With Duncan the traps, the barrels and Chef are 20%% faster.");
 	showControls();
 	ImGui::EndChild();
 	ImGui::PopStyleColor();

@@ -79,6 +79,7 @@ static bool isAllowed(GameState from, GameState to)
 void runMonkey(unsigned firstSeed, int count, int framesPerRun)
 {
 	long states[8] = {}, wins = 0, losses = 0, saves = 0, loads = 0;
+	ignoreQuit = true;
 	std::remove("savegame.txt");		// the same seed must always play the same game
 	for (int run = 0; run < count; run++)
 	{
@@ -102,7 +103,7 @@ void runMonkey(unsigned firstSeed, int count, int framesPerRun)
 
 			if (action < 0.10 + 0.4 * calm) key(KEYS[random() % (sizeof(KEYS) / sizeof(int))], random() % 5 < 3);
 			else if (action < 0.52) mouse(part(random) * 1400 - 60, part(random) * 800 - 40);
-			else if (action < 0.55) { bool down = random() % 2 == 0 && !isMouseOn("Quit"); mouseButton(random() % 3, down); }
+			else if (action < 0.55) mouseButton(random() % 3, random() % 2 == 0);
 			else if (action < 0.57) { releaseKeys(); for (int b = 0; b < 3; b++) mouseButton(b, false); }
 			else if (action < 0.575) { int big = random() % 20 == 0 ? 4 : 1; resize(random() % (900 * big), random() % (600 * big)); }
 			else if (action < 0.58) resize(0, 0);
@@ -158,6 +159,8 @@ void runMonkey(unsigned firstSeed, int count, int framesPerRun)
 		for (int b = 0; b < 3; b++) mouseButton(b, false);
 		resize(1280, 720);
 	}
+	ignoreQuit = false;
+	std::cout << "clicks on Quit: " << ignoredQuits << std::endl;
 	std::cout << "seed " << firstSeed << " to " << firstSeed + count - 1 << ": " << (long)count * framesPerRun << " frames; in each state:";
 	for (long s : states) std::cout << " " << s;
 	std::cout << "; won " << wins << ", lost " << losses << ", saves " << saves << ", loads " << loads << "; feet on a surface " << onSurface << ", at an edge " << onFoot << ", held " << wedged << "; failures " << failures << std::endl;

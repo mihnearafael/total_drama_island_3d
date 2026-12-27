@@ -361,6 +361,26 @@ static void useWithMouse(int item)
 	step();
 }
 
+static void setTask(int task);
+
+// The recipe can be cooked with the mouse in a window of any size
+static void testWindowSizes(unsigned seed)
+{
+	std::mt19937 random(seed);
+	for (int n = 0; n < 60; n++)
+	{
+		startScene(KITCHEN); hideEnemies(); hideTraps();
+		for (int i = FIRST_INGREDIENT; i <= LAST_INGREDIENT; i++) addItem(i);
+		setTask(TASK_RECIPE);
+		place(glm::vec3(0, 0.001f, 0.6f));
+		int width = 640 + random() % 1300, height = 360 + random() % 800;
+		resizeWindow(width, height); step(); step(); step();
+		useWithMouse(recipe[0]); useWithMouse(recipe[1]);
+		check(placedIngredients == 2, "the recipe does not work in a window of " + std::to_string(width) + " x " + std::to_string(height));
+	}
+	resizeWindow(1280, 720);
+}
+
 // A flag is taken by touching it (1.25 m) or with E from 3.5 m
 static void tryFlag(int task, const char* name, bool withKey)
 {
@@ -579,7 +599,8 @@ static void testChef(unsigned seed)
 			player.hearts = 3; player.invulnerableTime = 0;		// a trap may hurt the player here, only Chef counts
 			glm::vec3 old = chef->position;
 			step(1 / 30.0); time += 1 / 30.0;
-			for (float height : { 0.2f, 0.7f, 1.05f, 1.4f }) if (goesThrough(old + glm::vec3(0, height, 0), chef->position + glm::vec3(0, height, 0))) check(false, "Chef walks through a wall at " + std::to_string(old.x) + " " + std::to_string(old.z));
+			// He steps over what is lower than 30 cm, like the player. If he went around it, the player could hide behind the foot of a rack
+			for (float height : { 0.31f, 0.7f, 1.05f, 1.4f }) if (goesThrough(old + glm::vec3(0, height, 0), chef->position + glm::vec3(0, height, 0))) check(false, "Chef walks through a wall at " + std::to_string(old.x) + " " + std::to_string(old.z) + " height " + std::to_string(height) + " to " + std::to_string(chef->position.x) + " " + std::to_string(chef->position.z));
 			check(isInHouse(chef->position) && chef->position.y == 0, "Chef left the house");
 			if (overlapAt(chef->position) > 0.12f) check(false, "Chef walks through furniture at " + std::to_string(chef->position.x) + " " + std::to_string(chef->position.z));
 		}
@@ -1347,6 +1368,31 @@ static void testGates(unsigned seed)
 		}
 }
 
+// Nobody gets around the closed gate of the lagoon: along the outside of its walls, then with a jump to the first platform
+static void testAroundGate()
+{
+	for (int side = -1; side <= 1; side += 2)
+		for (float jumpFrom : { 33.0f, 35.0f, 36.0f, 37.0f, 38.0f })
+			for (float to : { 40.5f, 43.0f, 46.0f })
+			{
+				startScene(CAMP); hideEnemies(); step();
+				glm::vec3 start = onGround(jumpFrom, 10 + side * (7.0f + 0.4f * (jumpFrom - 33)));
+				if (!isFreePlace(start)) continue;
+				placeLookingAt(start, glm::vec3(to, 0, 10 + side * 7)); step();
+				key(GLFW_KEY_LEFT_SHIFT, true); key(GLFW_KEY_W, true); tap(GLFW_KEY_SPACE);
+				for (int i = 0; i < 150; i++)
+				{
+					step();
+					glm::vec3 q = player.node->position;
+					if (i == 28) tap(GLFW_KEY_SPACE);
+					if (q.x > to - 1) { glm::vec3 d = glm::normalize(glm::vec3(41, 0, 10) - glm::vec3(q.x, 0, q.z)); camera.viewDirection = d; camera.right = glm::cross(d, glm::vec3(0, 1, 0)); }
+					check(!(q.x > 38.5f && player.onGround && std::abs(q.z - 10) < 5), "around the closed gate of the lagoon, jump from " + std::to_string(jumpFrom) + " to " + std::to_string(to));
+				}
+				releaseKeys();
+			}
+	check(scene->find("Bars 2")->visible, "the gate of the lagoon is open");
+}
+
 // Nothing can be taken through a wall: from every free place in reach, the way from the chest to the item is free
 static void testReach()
 {
@@ -1516,7 +1562,7 @@ static void testLong(int seconds)
 {
 	if (getenv("DRAW_ALL")) resizeWindow(320, 200);		// small pictures are drawn faster
 	startScene(CAMP);
-	long first = 0;
+	long first = 0, last = 0;
 	for (long i = 0; i < seconds * 60L; i++)
 	{
 		player.hearts = 3;
@@ -1525,10 +1571,12 @@ static void testLong(int seconds)
 		if (i % 61 == 0) tap(GLFW_KEY_SPACE);
 		step();
 		if (i == seconds * 15L) first = getMemory();
+		if (i == seconds * 45L) last = getMemory();
 		if (getenv("VERBOSE") && i % (seconds * 6L) == 0) std::cout << i / 60 << " s: " << getMemory() << " KB, draws " << frameCount << std::endl;
 	}
 	std::cout << seconds << " s of one game, state " << gameState << ": memory after a quarter " << first / 1024 << " MB, at the end " << getMemory() / 1024 << " MB, game time " << gameTime << std::endl;
-	check(getMemory() - first < 5 * 1024, "the memory grows");
+	// The driver takes some memory for its first pictures, once. A leak grows all the time, also in the last quarter
+	check(getMemory() - (seconds >= 400 ? last : first) < 5 * 1024, "the memory grows");
 }
 
 
@@ -1686,9 +1734,10 @@ static bool isTrapped(glm::vec3 start, int rate)
 }
 
 // The same in the real game, where things move: presses random keys for 20 s
-static bool isTrappedWithKeys(glm::vec3 start, int rate, std::mt19937& random)
+static bool isTrappedWithKeys(glm::vec3 start, glm::vec3 lastFree, int rate, std::mt19937& random)
 {
 	place(start, (float)(random() % 360));
+	player.safePosition = lastFree;
 	bool isTrapped = true;
 	for (int i = 0; i < 40 && isTrapped; i++)
 	{
@@ -1747,6 +1796,7 @@ static void testTrappedPlayer(int sceneNumber, unsigned part, unsigned parts, in
 			float speed = u(random) < 0.5f ? 6.75f : 4.5f, first = u(random) < 0.4f ? 9.0f : 0.5f * u(random), second = first + 0.1f + 0.9f * u(random);
 			float release = u(random) < 0.5f ? 9.0f : 1.5f * u(random), turnAt = u(random) < 0.4f ? 1.2f * u(random) : 9.0f, turnTo = aim + 4.0f * (u(random) - 0.5f);
 			bool ground = true, again = true, isWet = false;
+			glm::vec3 lastFree = start;		// the same rule as in updatePlayer()
 			for (int i = 0; i < 2.5f * rate && !isWet; i++)
 			{
 				float t = (float)i / rate, way = t > turnAt ? turnTo : aim, pace = t < release ? speed : 0;
@@ -1754,12 +1804,13 @@ static void testTrappedPlayer(int sceneNumber, unsigned part, unsigned parts, in
 				if (i == (int)(second * rate)) { if (ground) v.y = 10; else if (again) { v.y = 6; again = false; } }
 				v.x = pace * std::cos(way); v.z = pace * std::sin(way);
 				moveBody(p, v, ground, 1.0f / rate);
+				if (ground && getOverlap(p) < 0.001f && p.y > WATER_LEVEL && isOnStillGround(p)) lastFree = p;
 				isWet = currentScene == CAMP && p.y < WATER_LEVEL - 0.6f;
 			}
 			if (isWet) continue;
 			runs++;
 			if (isTrapped(p, rate) && isTrapped(start, rate)) { std::cout << "closed place: " << thing.name << " " << start.x << " " << start.z << std::endl; continue; }	// nobody can get in there
-			if (isTrapped(p, rate) && ++suspects && isTrappedWithKeys(p, rate, random))
+			if (isTrapped(p, rate) && ++suspects && isTrappedWithKeys(p, lastFree, rate, random))
 			{
 				std::ostringstream text;
 				text << "trapped at the " << thing.name << " (" << thing.place.x << ", " << thing.place.z << "): place " << p.x << " " << p.y << " " << p.z << ", " << rate << " steps, start " << start.x << " " << start.z << ", aim " << aim << ", speed " << speed << ", jumps " << first << " " << second << ", release " << release << ", turn " << turnAt << " " << turnTo;
@@ -1776,6 +1827,7 @@ void runRules(const std::string& name, unsigned number)
 	int before = failures;
 	double start = simulatedTime;
 	if (name == "context") testContext();
+	else if (name == "windowsizes") testWindowSizes(number);
 	else if (name == "models") testModels();
 	else if (name == "movement") testMovement();
 	else if (name == "camera") testCamera();
@@ -1807,6 +1859,7 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "high") testHighPlayer();
 	else if (name == "states") testStates(number);
 	else if (name == "gates") testGates(number);
+	else if (name == "aroundgate") testAroundGate();
 	else if (name == "reach") testReach();
 	else if (name == "savekeys") testSaveKeys();
 	else if (name == "platforms") testPlatforms();
