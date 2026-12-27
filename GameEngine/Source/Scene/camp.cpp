@@ -1,8 +1,12 @@
 #include "camp.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "../Game/game.hpp"
+#include "../Items/inventory.hpp"
+#include "../Items/pickups.hpp"
+#include "character.hpp"
 #include "lights.hpp"
 #include "scene.hpp"
 #include "terrain.hpp"
@@ -65,6 +69,16 @@ static const glm::vec3 PLATFORMS[] =
 	glm::vec3(55.5f, 12.5f, 1.0f), glm::vec3(60.5f, 10.0f, 1.3f)
 };
 
+// Things to pick up: x, z
+static const glm::vec2 MARSHMALLOWS[] =
+{
+	glm::vec2(0.0f, 45.0f), glm::vec2(9.0f, 32.0f), glm::vec2(-10.0f, 27.0f), glm::vec2(20.0f, 24.0f), glm::vec2(5.0f, 3.0f),
+	glm::vec2(-28.0f, 13.0f), glm::vec2(-40.0f, 6.5f), glm::vec2(-52.0f, 12.0f),
+	glm::vec2(27.0f, 7.0f), glm::vec2(4.0f, -19.0f), glm::vec2(-4.0f, -35.0f), glm::vec2(4.0f, -48.0f)
+};
+static const glm::vec2 HEARTS[] = { glm::vec2(-24.0f, 13.5f), glm::vec2(22.0f, 13.5f), glm::vec2(-4.5f, -15.0f) };
+static const glm::vec2 IDOL(-21.5f, 24.0f);		// hidden behind the cabin of the Gophers
+
 static const float WATER_OBJECTS_Y = 0.2f;		// height of the dock and of the platforms
 
 // Adds an object from a table, standing on the ground
@@ -87,11 +101,8 @@ static void addTorch(Node* parent, const std::string& name, glm::vec2 place)
 // A pole with a waving cloth. The tasks look for these names
 static void addFlag(const std::string& name, const std::string& texture, float x, float y, float z, float turn)
 {
-	Node* flag = environment->addChild(name);
-	flag->position = glm::vec3(x, y, z);
-	flag->rotation.y = turn;
-	addObject(flag, "Pole", "flagpole", "camp", glm::vec3(0.0f), 0.0f, TRUNK);
-	Node* cloth = addObject(flag, "Cloth", "flag", texture, glm::vec3(0.05f, 2.7f, 0.0f));
+	Node* pole = addObject(environment, "Flagpole", "flagpole", "camp", glm::vec3(x, y, z), turn, TRUNK);
+	Node* cloth = addObject(pole, name, "flag", texture, glm::vec3(0.05f, 2.7f, 0.0f));
 	cloth->shader = flagShader.get();
 }
 
@@ -146,7 +157,7 @@ static void addForest(Node* parent)
 		{
 			const char* file = FILES[i % 5];
 			float size = 1.1f + 0.15f * (i % 4);
-			addOnGround(parent, file, { "", file, "camp", x, z, 40.0f * i, size, TRUNK });
+			addOnGround(parent, file, { "", file, "camp", x, z, 40.0f * (i % 9), size, TRUNK });
 		}
 	}
 }
@@ -188,14 +199,39 @@ void buildCamp()
 	addTrackSides(environment->addChild("Tracks"));
 	addForest(environment->addChild("Trees"));
 
-	addFlag("RedFlag", "flag_red", -59.0f, getTerrainHeight(-59.0f, 10.0f), 10.0f, 90.0f);
-	addFlag("BlueFlag", "flag_blue", 60.5f, WATER_OBJECTS_Y, 10.0f, 90.0f);
-	addFlag("GoldenFlag", "flag_gold", 0.0f, getTerrainHeight(0.0f, -57.0f), -57.0f, 0.0f);
+	addFlag("Red flag", "flag_red", -59.0f, getTerrainHeight(-59.0f, 10.0f), 10.0f, 90.0f);
+	addFlag("Blue flag", "flag_blue", 60.5f, WATER_OBJECTS_Y, 10.0f, 90.0f);
+	addFlag("Golden flag", "flag_gold", 0.0f, getTerrainHeight(0.0f, -57.0f), -57.0f, 0.0f);
+
+	// The door of Chef's cabin turns around its left side. The key appears after the third flag
+	Node* cabin = buildings->find("Cabin_Chef");
+	addObject(cabin, "Door", "cabin_door", "camp", glm::vec3(-0.67f, 0.05f, 3.24f));
+	Node* key = addObject(items, ITEMS[KEY].name, ITEMS[KEY].file, ITEMS[KEY].textures, glm::vec3(-6.5f, getTerrainHeight(-6.5f, 2.5f) + 1.1f, 2.5f));
+	key->shader = itemShader.get();
+	key->visible = false;
+
+	for (const glm::vec2& place : MARSHMALLOWS)
+		addPickup("marshmallow", glm::vec3(place.x, std::max(getTerrainHeight(place.x, place.y), 0.2f) + 0.8f, place.y));
+	for (const glm::vec2& place : HEARTS)
+		addPickup("heart", glm::vec3(place.x, getTerrainHeight(place.x, place.y) + 1.0f, place.y));
+	addPickup("idol", glm::vec3(IDOL.x, getTerrainHeight(IDOL.x, IDOL.y) + 0.6f, IDOL.y));
+
+	// Chris watches from the beach with his megaphone
+	Node* chris = environment->addChild("Chris");
+	chris->position = glm::vec3(3.2f, getTerrainHeight(3.2f, 38.0f), 38.0f);
+	chris->rotation.y = -20.0f;
+	buildCharacter(chris, "chris", "hair_chris");
+	chris->find("Body")->solid = TRUNK;
+	chris->find("RightArm")->rotation.x = -125.0f;
+	Node* megaphone = addObject(chris->find("RightArm"), "Megaphone", "megaphone", "camp", glm::vec3(0.05f, -0.55f, 0.1f));
+	megaphone->rotation.x = 125.0f;
 
 	Node* surface = addObject(water, "Sea", "plane", "", glm::vec3(0.0f, WATER_LEVEL, 0.0f));
 	surface->shader = waterShader.get();
 	surface->scale = glm::vec3(4.0f, 1.0f, 4.0f);
 	surface->color = glm::vec3(0.09f, 0.55f, 0.65f);
+
+	updateCamp();
 }
 
 void updateCamp()

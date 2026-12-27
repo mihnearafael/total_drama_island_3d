@@ -4,10 +4,12 @@
 
 #include "../Game/game.hpp"
 #include "../Globals/globals.hpp"
+#include "../Items/inventory.hpp"
 #include "../Scene/character.hpp"
 #include "../Scene/lights.hpp"
 #include "../Scene/scene.hpp"
 #include "../Scene/terrain.hpp"
+#include "../Tasks/tasks.hpp"
 
 // The numbers of the 2D game, 5 times larger
 static const float RUN_SPEED = 4.5f;
@@ -18,14 +20,17 @@ static const float HARD_HIT_SPEED = 5.0f;
 static const float INVULNERABLE_TIME = 1.5f;
 
 static const float TURN_SPEED = 720.0f;		// degrees in a second
+static const float HOLDING_ANGLE = -65.0f;	// the arm is raised when it holds something
 
 Player player;
 
 void createPlayer(glm::vec3 position, float turn)
 {
 	float hearts = player.hearts;
+	bool hasIdol = player.hasIdol;
 	player = Player();
 	player.hearts = hearts;
+	player.hasIdol = hasIdol;
 	player.safePosition = position;
 
 	player.node = scene->find("Player");
@@ -35,6 +40,14 @@ void createPlayer(glm::vec3 position, float turn)
 
 	Node* flashlight = player.node->addChild("Flashlight");
 	flashlight->position = glm::vec3(0.0f, 1.3f, 0.3f);
+
+	// The hand is at the end of the right arm. It turns against the raised arm, so the item stands straight,
+	// and half around, so a flag waves on the outside. The stick is only for the flags
+	Node* hand = player.node->find("RightArm")->addChild("HeldItem");
+	hand->position = glm::vec3(0.0f, -0.55f, 0.05f);
+	hand->rotation = glm::vec3(HOLDING_ANGLE, 180.0f, 0.0f);
+	addObject(hand, "Stick", "stick", "camp", glm::vec3(0.0f));
+	holdItem(heldItem);
 }
 
 glm::vec3 getPlayerCenter()
@@ -63,7 +76,16 @@ float getDamage(float impactSpeed)
 
 void hurtPlayer(float damage)
 {
-	player.hearts -= damage;
+	if (player.hasIdol)
+	{
+		player.hasIdol = false;
+		showMessage("Chris", "The idol saved you! It only works once.");
+	}
+	else
+	{
+		player.hearts -= damage;
+	}
+
 	player.invulnerableTime = INVULNERABLE_TIME;
 	player.velocity.y = JUMP_SPEED / 2.0f;		// a small hop out of the obstacle
 }
@@ -95,7 +117,8 @@ static void turnPlayer(glm::vec3 direction, float dt)
 {
 	float target = glm::degrees(std::atan2(direction.x, direction.z));
 	float difference = std::remainder(target - player.node->rotation.y, 360.0f);
-	player.node->rotation.y += glm::clamp(difference, -TURN_SPEED * dt, TURN_SPEED * dt);
+	float angle = player.node->rotation.y + glm::clamp(difference, -TURN_SPEED * dt, TURN_SPEED * dt);
+	player.node->rotation.y = std::remainder(angle, 360.0f);		// always between -180 and 180
 }
 
 // The flashlight is a child of the player, so its matrix already follows every move and turn
@@ -114,6 +137,7 @@ void updatePlayer(float dt)
 
 	player.velocity.x = direction.x * speed;
 	player.velocity.z = direction.z * speed;
+	player.impactVelocity = player.velocity;
 	moveBody(player.node->position, player.velocity, player.onGround, dt);
 
 	bool moves = direction != glm::vec3(0.0f);
@@ -123,6 +147,12 @@ void updatePlayer(float dt)
 		player.stepPhase += 2.2f * speed * dt;
 	}
 	animateWalk(player.node, player.stepPhase, moves ? 1.0f : 0.0f);
+
+	// The arm with an item is raised and points to the side, so the item is visible from behind too
+	Node* arm = player.node->find("RightArm");
+	arm->rotation.y = heldItem == NO_ITEM ? 0.0f : -45.0f;
+	if (heldItem != NO_ITEM)
+		arm->rotation.x = HOLDING_ANGLE;
 
 	if (player.onGround)
 	{

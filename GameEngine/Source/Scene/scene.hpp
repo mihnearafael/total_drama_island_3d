@@ -18,4 +18,6 @@ void deleteScene();
 Node* addObject(Node* parent, const std::string& name, const std::string& file, const std::string& textures,
 	glm::vec3 position, float turn = 0.0f, Solid solid = WALK_THROUGH);
 
+// The matrix that brings a point of the world to the screen
+glm::mat4 getViewProjection();
 void drawScene();

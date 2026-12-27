@@ -7,17 +7,19 @@ struct Player
 {
 	Node* node = nullptr;				// its position is the point between the feet
 	glm::vec3 velocity{ 0.0f };
+	glm::vec3 impactVelocity{ 0.0f };	// the velocity before the ground stopped the player, for the spikes
 	glm::vec3 safePosition{ 0.0f };		// the last dry place, the player returns here from the water
 	bool onGround = true;
 	bool canJumpAgain = true;			// one more jump in the air
 	float hearts = 3.0f;
 	float invulnerableTime = 0.0f;		// seconds in which nothing can hurt the player
+	bool hasIdol = false;				// the immunity idol stops the next hit
 	float stepPhase = 0.0f;				// where the walking animation is
 };
 
 extern Player player;
 
-// Puts the chosen camper in the scene. The hearts are kept from the scene before
+// Puts the chosen camper in the scene. The hearts and the idol are kept from the scene before
 void createPlayer(glm::vec3 position, float turn);
 void updatePlayer(float dt);
 void jumpPlayer();

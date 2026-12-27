@@ -71,12 +71,21 @@ static void drawNode(Node& node, const glm::mat4& parentMatrix, const glm::mat4&
 		drawNode(*child, model, viewProjection);
 }
 
+// Lab 6: perspective projection and a camera that looks along viewDirection
+glm::mat4 getViewProjection()
+{
+	glm::mat4 projection = glm::perspective(60.0f, (float)window.getWidth() / window.getHeight(), 0.1f, 600.0f);
+	glm::mat4 view = glm::lookAt(camera.position, camera.position + camera.viewDirection, camera.up);
+	return projection * view;
+}
+
 void drawScene()
 {
 	renderedObjects = 0;
 
 	// The values that are the same for every object
-	for (Shader* shader : { simpleShader.get(), lightShader.get(), flameShader.get(), flagShader.get(), mountainShader.get(), waterShader.get() })
+	for (Shader* shader : { simpleShader.get(), lightShader.get(), itemShader.get(), flameShader.get(),
+		flagShader.get(), mountainShader.get(), waterShader.get() })
 	{
 		shader->use();
 		glUniform1f(glGetUniformLocation(shader->getId(), "time"), (float)gameTime);
@@ -85,7 +94,5 @@ void drawScene()
 		sendLights(*shader);
 	}
 
-	glm::mat4 projection = glm::perspective(60.0f, (float)window.getWidth() / window.getHeight(), 0.1f, 600.0f);
-	glm::mat4 view = glm::lookAt(camera.position, camera.position + camera.viewDirection, camera.up);
-	drawNode(*scene, glm::mat4(1.0f), projection * view);
+	drawNode(*scene, glm::mat4(1.0f), getViewProjection());
 }

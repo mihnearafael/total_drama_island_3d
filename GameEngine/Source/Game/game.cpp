@@ -5,14 +5,22 @@
 
 #include "imgui/imgui.h"
 
+#include "../Enemies/barrels.hpp"
+#include "../Enemies/chef.hpp"
+#include "../Enemies/traps.hpp"
 #include "../Globals/globals.hpp"
 #include "../Gui/gui.hpp"
+#include "../Items/inventory.hpp"
+#include "../Items/pickups.hpp"
 #include "../Physics/physics.hpp"
 #include "../Player/followCamera.hpp"
 #include "../Player/player.hpp"
+#include "../Save/save.hpp"
 #include "../Scene/camp.hpp"
+#include "../Scene/kitchen.hpp"
 #include "../Scene/lights.hpp"
 #include "../Scene/scene.hpp"
+#include "../Tasks/tasks.hpp"
 
 static const float LONGEST_FRAME = 0.25f;		// after a freeze the game does not try to catch up
 static const float LONGEST_STEP = 1.0f / 120.0f;
@@ -21,27 +29,61 @@ GameState gameState = MENU;
 int currentScene = CAMP;
 int character = GWEN;
 double gameTime = 0.0;
+std::mt19937 randomNumbers(std::random_device{}());
 
 // The scene is not changed in the middle of a frame, because the frame still draws the old textures
 static bool sceneRequested = false;
 
-void loadScene(int number)
+float getDifficulty()
 {
-	currentScene = number;
+	return character == DUNCAN ? 1.2f : 1.0f;
+}
+
+void startNewGame(int sceneNumber)
+{
+	player = Player();
+	inventory.clear();
+	heldItem = NO_ITEM;
+	marshmallows = 0;
+	allMarshmallows = 0;
+	gameTime = 0.0;
+	loadScene(sceneNumber);
+}
+
+void loadScene(int sceneNumber)
+{
+	currentScene = sceneNumber;
 	gameState = LOADING;
 	sceneRequested = true;
 }
 
-// Builds the scene graph. Its models are read afterwards, one per frame, while the loading screen is shown
+// Builds the scene graph. The models are read afterwards, one per frame, while the loading screen is shown
 static void buildScene()
 {
 	deleteScene();
 	createScene();
-	gameTime = 0.0;
+	startTasks(currentScene);
 
-	buildCamp();
-	createPlayer(glm::vec3(0.0f, 0.3f, 55.0f), 180.0f);
-	resetCamera(180.0f);
+	if (currentScene == CAMP)
+	{
+		buildCamp();
+		createTraps();
+		createBarrels();
+		createPlayer(glm::vec3(0.0f, 0.3f, 55.0f), 180.0f);
+		resetCamera(180.0f);
+	}
+	else
+	{
+		buildKitchen();
+		createChef(glm::vec3(8.5f, 0.0f, -4.5f));
+		createPlayer(glm::vec3(0.0f, 0.0f, 4.0f), 180.0f);
+		resetCamera(180.0f);
+		player.hearts = std::max(player.hearts, 2.0f);		// nobody starts the kitchen almost eliminated
+	}
+
+	// The items from the scene before need their models again
+	for (int item : inventory)
+		getModel(ITEMS[item].file, ITEMS[item].textures);
 }
 
 static void updateLoading()
@@ -53,8 +95,13 @@ static void updateLoading()
 	}
 	else if (!loadNextModel())
 	{
+		if (!restoreGame())
+			gameState = STORY;		// a new game starts with the story
+
 		findObstacles();
-		gameState = PLAYING;
+		if (currentScene == KITCHEN)
+			findFreeSquares();
+		updateCamera();
 	}
 }
 
@@ -62,14 +109,42 @@ static void updateLoading()
 static void updateWorld(float dt)
 {
 	gameTime += dt;
-	updateCamp();
 	updatePlayer(dt);
+
+	if (currentScene == CAMP)
+	{
+		updateCamp();
+		updateBarrels(dt);
+		updateTraps(dt);
+	}
+	else
+	{
+		updateKitchen();
+		updateChef(dt);
+	}
+
+	if (player.hearts <= 0.0f)
+	{
+		gameState = LOST;
+		return;
+	}
+
+	updatePickups();
+	updateTasks(dt);
+}
+
+// True only in the frame in which the key goes down
+static bool isJustPressed(ImGuiKey key)
+{
+	return ImGui::IsKeyPressed(key, false);
 }
 
 static void updatePlaying()
 {
-	if (ImGui::IsKeyPressed(ImGuiKey_Space, false))
+	if (isJustPressed(ImGuiKey_Space))
 		jumpPlayer();
+	if (isJustPressed(ImGuiKey_E))
+		interact();
 
 	// A long frame is cut into small steps, so nothing can jump through a wall
 	float time = std::min((float)deltaTime, LONGEST_FRAME);
@@ -79,16 +154,51 @@ static void updatePlaying()
 
 	updateCamera();
 
-	if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+	if (gameState != PLAYING)
+		return;
+	if (isJustPressed(ImGuiKey_I))
+		gameState = INVENTORY;
+	else if (isJustPressed(ImGuiKey_Escape))
 		gameState = PAUSED;
+	else if (isJustPressed(ImGuiKey_F5))
+		saveGame();
+	else if (isJustPressed(ImGuiKey_F9))
+		loadGame();
 }
 
+// Every state reads only its own keys
 void updateGame()
 {
-	if (gameState == LOADING)
+	messageTime = std::max(0.0f, messageTime - (float)deltaTime);
+
+	switch (gameState)
+	{
+	case LOADING:
 		updateLoading();
-	else if (gameState == PLAYING)
+		break;
+	case STORY:
+		if (isJustPressed(ImGuiKey_Enter))
+			gameState = PLAYING;
+		break;
+	case PLAYING:
 		updatePlaying();
+		break;
+	case INVENTORY:
+		if (isJustPressed(ImGuiKey_I) || isJustPressed(ImGuiKey_Escape))
+			gameState = PLAYING;
+		break;
+	case PAUSED:
+		if (isJustPressed(ImGuiKey_Escape))
+			gameState = PLAYING;
+		break;
+	case LOST:
+	case WON:
+		if (isJustPressed(ImGuiKey_Enter))
+			gameState = MENU;
+		break;
+	case MENU:
+		break;
+	}
 }
 
 void drawGame()

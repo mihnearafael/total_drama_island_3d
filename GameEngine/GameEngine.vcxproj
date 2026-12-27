@@ -12,16 +12,23 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Camera\camera.cpp" />
+    <ClCompile Include="Source\Enemies\barrels.cpp" />
+    <ClCompile Include="Source\Enemies\chef.cpp" />
+    <ClCompile Include="Source\Enemies\traps.cpp" />
     <ClCompile Include="Source\Game\game.cpp" />
     <ClCompile Include="Source\Globals\globals.cpp" />
     <ClCompile Include="Source\Gui\gui.cpp" />
+    <ClCompile Include="Source\Items\inventory.cpp" />
+    <ClCompile Include="Source\Items\pickups.cpp" />
     <ClCompile Include="Source\main.cpp" />
     <ClCompile Include="Source\Model\mesh.cpp" />
     <ClCompile Include="Source\Physics\physics.cpp" />
     <ClCompile Include="Source\Player\followCamera.cpp" />
     <ClCompile Include="Source\Player\player.cpp" />
+    <ClCompile Include="Source\Save\save.cpp" />
     <ClCompile Include="Source\Scene\camp.cpp" />
     <ClCompile Include="Source\Scene\character.cpp" />
+    <ClCompile Include="Source\Scene\kitchen.cpp" />
     <ClCompile Include="Source\Scene\lights.cpp" />
     <ClCompile Include="Source\Scene\node.cpp" />
     <ClCompile Include="Source\Scene\resources.cpp" />
@@ -29,6 +36,7 @@
     <ClCompile Include="Source\Scene\terrain.cpp" />
     <ClCompile Include="Source\Shaders\shader.cpp" />
     <ClCompile Include="Source\Shaders\shaderLoader.cpp" />
+    <ClCompile Include="Source\Tasks\tasks.cpp" />
     <ClCompile Include="Source\Texture\textureLoader.cpp" />
     <ClCompile Include="Source\Window\window.cpp" />
     <ClCompile Include="Dependencies\Include\imgui\imgui.cpp" />
@@ -42,6 +50,7 @@
     <None Include="Source\Shaders\GLSL\FlagVertexShader.vert" />
     <None Include="Source\Shaders\GLSL\FlameFragmentShader.frag" />
     <None Include="Source\Shaders\GLSL\FlameVertexShader.vert" />
+    <None Include="Source\Shaders\GLSL\ItemVertexShader.vert" />
     <None Include="Source\Shaders\GLSL\LightFragmentShader.frag" />
     <None Include="Source\Shaders\GLSL\LightVertexShader.vert" />
     <None Include="Source\Shaders\GLSL\MountainVertexShader.vert" />
@@ -56,17 +65,24 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Camera\camera.hpp" />
+    <ClInclude Include="Source\Enemies\barrels.hpp" />
+    <ClInclude Include="Source\Enemies\chef.hpp" />
+    <ClInclude Include="Source\Enemies\traps.hpp" />
     <ClInclude Include="Source\Game\game.hpp" />
     <ClInclude Include="Source\Globals\globals.hpp" />
     <ClInclude Include="Source\Gui\gui.hpp" />
+    <ClInclude Include="Source\Items\inventory.hpp" />
+    <ClInclude Include="Source\Items\pickups.hpp" />
     <ClInclude Include="Source\Model\mesh.hpp" />
     <ClInclude Include="Source\Model\objLoader.hpp" />
     <ClInclude Include="Source\Model\vertex.hpp" />
     <ClInclude Include="Source\Physics\physics.hpp" />
     <ClInclude Include="Source\Player\followCamera.hpp" />
     <ClInclude Include="Source\Player\player.hpp" />
+    <ClInclude Include="Source\Save\save.hpp" />
     <ClInclude Include="Source\Scene\camp.hpp" />
     <ClInclude Include="Source\Scene\character.hpp" />
+    <ClInclude Include="Source\Scene\kitchen.hpp" />
     <ClInclude Include="Source\Scene\lights.hpp" />
     <ClInclude Include="Source\Scene\node.hpp" />
     <ClInclude Include="Source\Scene\resources.hpp" />
@@ -74,6 +90,7 @@
     <ClInclude Include="Source\Scene\terrain.hpp" />
     <ClInclude Include="Source\Shaders\shader.hpp" />
     <ClInclude Include="Source\Shaders\shaderLoader.hpp" />
+    <ClInclude Include="Source\Tasks\tasks.hpp" />
     <ClInclude Include="Source\Texture\texture.hpp" />
     <ClInclude Include="Source\Texture\textureLoader.hpp" />
     <ClInclude Include="Source\Window\window.hpp" />

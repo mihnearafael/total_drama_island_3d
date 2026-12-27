@@ -16,6 +16,7 @@ struct Model
 // Lab 9: a new pair of shaders for each kind of behaviour
 extern std::unique_ptr<Shader> simpleShader;	// ordinary objects
 extern std::unique_ptr<Shader> lightShader;		// sun, moon and lamps
+extern std::unique_ptr<Shader> itemShader;		// things that float and turn
 extern std::unique_ptr<Shader> flameShader;		// fire
 extern std::unique_ptr<Shader> flagShader;		// waving cloth
 extern std::unique_ptr<Shader> mountainShader;	// terrain

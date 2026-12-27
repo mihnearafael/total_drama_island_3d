@@ -11,6 +11,7 @@
 
 std::unique_ptr<Shader> simpleShader;
 std::unique_ptr<Shader> lightShader;
+std::unique_ptr<Shader> itemShader;
 std::unique_ptr<Shader> flameShader;
 std::unique_ptr<Shader> flagShader;
 std::unique_ptr<Shader> mountainShader;
@@ -27,6 +28,7 @@ void loadShaders()
 {
 	simpleShader = std::make_unique<Shader>("SimpleVertexShader.vert", "SimpleFragmentShader.frag");
 	lightShader = std::make_unique<Shader>("LightVertexShader.vert", "LightFragmentShader.frag");
+	itemShader = std::make_unique<Shader>("ItemVertexShader.vert", "SimpleFragmentShader.frag");
 	flameShader = std::make_unique<Shader>("FlameVertexShader.vert", "FlameFragmentShader.frag");
 	flagShader = std::make_unique<Shader>("FlagVertexShader.vert", "SimpleFragmentShader.frag");
 	mountainShader = std::make_unique<Shader>("MountainVertexShader.vert", "SimpleFragmentShader.frag");

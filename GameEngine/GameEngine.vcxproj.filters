@@ -21,6 +21,9 @@
     <Filter Include="Source\Camera">
       <UniqueIdentifier>{910e0ce7-ef98-421a-bf6c-b9d3ee679828}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Enemies">
+      <UniqueIdentifier>{2e1cec23-e98c-5547-b59f-496883d5c945}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Source\Game">
       <UniqueIdentifier>{5f855e46-11f0-5284-82b7-f57dd1ed2910}</UniqueIdentifier>
     </Filter>
@@ -29,6 +32,9 @@
     </Filter>
     <Filter Include="Source\Gui">
       <UniqueIdentifier>{5684c4b3-bcdb-5868-b5b2-dcf55d13b714}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Items">
+      <UniqueIdentifier>{eee18a24-e41e-5ba2-bedc-e125c6b6601a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source\Model">
       <UniqueIdentifier>{0be24cac-f2c2-4b8b-80cb-fee0ac1c49bb}</UniqueIdentifier>
@@ -39,6 +45,9 @@
     <Filter Include="Source\Player">
       <UniqueIdentifier>{a7dd6a6a-6954-5fe5-ba5a-bf6793e4610c}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Save">
+      <UniqueIdentifier>{fd998964-8b02-598f-ac77-5434d099287b}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Source\Scene">
       <UniqueIdentifier>{49bdc068-4387-5a0c-8222-194f310ef329}</UniqueIdentifier>
     </Filter>
@@ -47,6 +56,9 @@
     </Filter>
     <Filter Include="Source\Shaders\GLSL">
       <UniqueIdentifier>{66634fbb-eb08-4a66-8cfc-d26051d6e440}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source\Tasks">
+      <UniqueIdentifier>{d11ef7e6-e176-5b1f-8829-b0503a116deb}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source\Texture">
       <UniqueIdentifier>{aa0c6b8f-0894-423f-b02f-1201f5883bd0}</UniqueIdentifier>
@@ -59,6 +71,15 @@
     <ClCompile Include="Source\Camera\camera.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Enemies\barrels.cpp">
+      <Filter>Source\Enemies</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Enemies\chef.cpp">
+      <Filter>Source\Enemies</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Enemies\traps.cpp">
+      <Filter>Source\Enemies</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Game\game.cpp">
       <Filter>Source\Game</Filter>
     </ClCompile>
@@ -67,6 +88,12 @@
     </ClCompile>
     <ClCompile Include="Source\Gui\gui.cpp">
       <Filter>Source\Gui</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Items\inventory.cpp">
+      <Filter>Source\Items</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Items\pickups.cpp">
+      <Filter>Source\Items</Filter>
     </ClCompile>
     <ClCompile Include="Source\main.cpp">
       <Filter>Source</Filter>
@@ -83,10 +110,16 @@
     <ClCompile Include="Source\Player\player.cpp">
       <Filter>Source\Player</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Save\save.cpp">
+      <Filter>Source\Save</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Scene\camp.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
     <ClCompile Include="Source\Scene\character.cpp">
+      <Filter>Source\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scene\kitchen.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
     <ClCompile Include="Source\Scene\lights.cpp">
@@ -109,6 +142,9 @@
     </ClCompile>
     <ClCompile Include="Source\Shaders\shaderLoader.cpp">
       <Filter>Source\Shaders</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tasks\tasks.cpp">
+      <Filter>Source\Tasks</Filter>
     </ClCompile>
     <ClCompile Include="Source\Texture\textureLoader.cpp">
       <Filter>Source\Texture</Filter>
@@ -139,6 +175,15 @@
     <ClInclude Include="Source\Camera\camera.hpp">
       <Filter>Source\Camera</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Enemies\barrels.hpp">
+      <Filter>Source\Enemies</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Enemies\chef.hpp">
+      <Filter>Source\Enemies</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Enemies\traps.hpp">
+      <Filter>Source\Enemies</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Game\game.hpp">
       <Filter>Source\Game</Filter>
     </ClInclude>
@@ -147,6 +192,12 @@
     </ClInclude>
     <ClInclude Include="Source\Gui\gui.hpp">
       <Filter>Source\Gui</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Items\inventory.hpp">
+      <Filter>Source\Items</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Items\pickups.hpp">
+      <Filter>Source\Items</Filter>
     </ClInclude>
     <ClInclude Include="Source\Model\mesh.hpp">
       <Filter>Source\Model</Filter>
@@ -166,10 +217,16 @@
     <ClInclude Include="Source\Player\player.hpp">
       <Filter>Source\Player</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Save\save.hpp">
+      <Filter>Source\Save</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Scene\camp.hpp">
       <Filter>Source\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scene\character.hpp">
+      <Filter>Source\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\kitchen.hpp">
       <Filter>Source\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scene\lights.hpp">
@@ -192,6 +249,9 @@
     </ClInclude>
     <ClInclude Include="Source\Shaders\shaderLoader.hpp">
       <Filter>Source\Shaders</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tasks\tasks.hpp">
+      <Filter>Source\Tasks</Filter>
     </ClInclude>
     <ClInclude Include="Source\Texture\texture.hpp">
       <Filter>Source\Texture</Filter>
@@ -238,6 +298,9 @@
       <Filter>Source\Shaders\GLSL</Filter>
     </None>
     <None Include="Source\Shaders\GLSL\FlameVertexShader.vert">
+      <Filter>Source\Shaders\GLSL</Filter>
+    </None>
+    <None Include="Source\Shaders\GLSL\ItemVertexShader.vert">
       <Filter>Source\Shaders\GLSL</Filter>
     </None>
     <None Include="Source\Shaders\GLSL\LightFragmentShader.frag">

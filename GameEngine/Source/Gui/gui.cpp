@@ -1,6 +1,9 @@
 #include "gui.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <string>
+#include <vector>
 
 #include "imgui/imgui.h"
 #include "imgui/imgui_impl_glfw.h"
@@ -8,7 +11,12 @@
 
 #include "../Game/game.hpp"
 #include "../Globals/globals.hpp"
+#include "../Items/inventory.hpp"
+#include "../Items/pickups.hpp"
+#include "../Player/player.hpp"
+#include "../Save/save.hpp"
 #include "../Scene/scene.hpp"
+#include "../Tasks/tasks.hpp"
 
 static const ImVec4 GOLD(1.0f, 0.80f, 0.25f, 1.0f);
 
@@ -101,38 +109,182 @@ static void drawPoster()
 		ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
 }
 
+static void showControls()
+{
+	ImGui::Text("W A S D - run, Shift - sprint, Space - jump (twice in the air)");
+	ImGui::Text("Arrows or right mouse button - turn the camera");
+	ImGui::Text("E - take or use, I - inventory, Esc - pause");
+	ImGui::Text("F5 - save, F9 - load");
+}
+
+static void quitGame()
+{
+	glfwSetWindowShouldClose(window.getWindow(), GLFW_TRUE);
+}
+
 static void drawMenu()
 {
 	drawPoster();
-	beginWindow("Menu", 0.93f, 0.5f, 600.0f);
+	beginWindow("Menu", 0.93f, 0.5f, 640.0f);
 
-	showTitle("TOTAL DRAMA ISLAND", 46.0f);
+	showTitle("TOTAL DRAMA ISLAND 3D", 46.0f);
 	ImGui::Text("The Final Challenge");
 	ImGui::Separator();
 
 	ImGui::Text("Choose your camper:");
 	ImGui::RadioButton("Gwen (normal)", &character, GWEN);
 	ImGui::SameLine();
-	ImGui::RadioButton("Duncan (hard)", &character, DUNCAN);
+	ImGui::RadioButton("Duncan (hard, everything is 20% faster)", &character, DUNCAN);
 	ImGui::Separator();
 
 	if (wideButton("Scene 1: Camp Wawanakwa"))
-		loadScene(CAMP);
+		startNewGame(CAMP);
 	if (wideButton("Scene 2: Chef's kitchen"))
-		loadScene(KITCHEN);
+		startNewGame(KITCHEN);
+	if (wideButton("Load game"))
+		loadGame();
 	if (wideButton("Quit"))
-		glfwSetWindowShouldClose(window.getWindow(), GLFW_TRUE);
+		quitGame();
 
+	ImGui::Separator();
+	showControls();
 	ImGui::End();
 }
 
 static void drawLoadingScreen()
 {
 	drawPoster();
-	beginWindow("Loading", 0.93f, 0.5f, 600.0f);
-	showTitle(currentScene == CAMP ? "Camp Wawanakwa" : "Chef's kitchen", 38.0f);
+	beginWindow("Loading", 0.93f, 0.5f, 640.0f);
+	showTitle(currentScene == CAMP ? "Loading: Camp Wawanakwa" : "Loading: Chef's kitchen", 34.0f);
 	ImGui::ProgressBar(getLoadingProgress(), ImVec2(-1.0f, 0.0f));
 	ImGui::End();
+}
+
+// The beginning of each scene tells its part of the story
+static void drawStory()
+{
+	beginWindow("Story", 0.5f, 0.5f, 760.0f);
+
+	if (currentScene == CAMP)
+	{
+		showTitle("Chris McLean", 34.0f);
+		ImGui::TextWrapped("Welcome back to Camp Wawanakwa!\n\n"
+			"You survived my obstacle races on the beach and earned immunity. The flags you found there only decide how soft your bed is tonight. "
+			"Now the final competition begins!\n\n"
+			"I have hidden three special flags in different parts of the island, and Chef is rolling his barrels again. "
+			"Bring me all three, and I will show you the key to Chef's cabin. He is waiting inside with one last surprise.\n\n"
+			"Win, and you are the Total Drama Island Champion. Lose your three hearts, and the Boat of Losers takes you home!");
+	}
+	else
+	{
+		showTitle("Chef Hatchet", 34.0f);
+		ImGui::TextWrapped("Welcome to MY kitchen, maggot!\n\n"
+			"Nobody leaves before the final dish is ready. I need a tomato, a piece of cheese, a fish, an egg and a carrot. "
+			"They are somewhere in this kitchen. Find them!\n\n"
+			"When you have all five, put them on the big table, exactly in the order of my recipe.\n\n"
+			"And I will be right behind you. The whole time.");
+	}
+
+	if (wideButton("Let's go! (Enter)"))
+		gameState = PLAYING;
+	ImGui::End();
+}
+
+// A heart from two circles and a triangle, like in the 2D game. fill: 0 = empty, 0.5 = half, 1 = full
+static void drawHeart(float fill)
+{
+	ImDrawList* list = ImGui::GetWindowDrawList();
+	ImVec2 p = ImGui::GetCursorScreenPos();
+	float s = 1.4f * ImGui::GetFontSize();
+
+	for (float part : { 1.0f, fill })
+	{
+		ImU32 color = part == 1.0f && fill != 1.0f ? IM_COL32(102, 76, 87, 255) : IM_COL32(235, 33, 56, 255);
+		list->PushClipRect(p, ImVec2(p.x + s * part, p.y + s), true);
+		list->AddCircleFilled(ImVec2(p.x + 0.27f * s, p.y + 0.30f * s), 0.26f * s, color);
+		list->AddCircleFilled(ImVec2(p.x + 0.73f * s, p.y + 0.30f * s), 0.26f * s, color);
+		list->AddTriangleFilled(ImVec2(p.x + 0.04f * s, p.y + 0.42f * s), ImVec2(p.x + 0.96f * s, p.y + 0.42f * s), ImVec2(p.x + 0.5f * s, p.y + 0.96f * s), color);
+		list->PopClipRect();
+	}
+
+	ImGui::Dummy(ImVec2(s, s));
+	ImGui::SameLine();
+}
+
+// Hearts, the current task and the button of the inventory
+static void drawTaskWindow()
+{
+	beginWindow("Task", 0.0f, 0.0f, 390.0f);
+
+	for (int i = 0; i < 3; i++)
+		drawHeart(glm::clamp(player.hearts - i, 0.0f, 1.0f));
+	ImGui::Text("  Marshmallows: %d", marshmallows);
+	if (player.hasIdol)
+		ImGui::Text("Immunity idol: the next hit does not hurt");
+
+	ImGui::Separator();
+	showTitle(getTaskTitle(), 22.0f);
+	ImGui::TextWrapped("%s", getTaskText().c_str());
+
+	if (wideButton("Inventory (I)") && gameState == PLAYING)
+		gameState = INVENTORY;
+	ImGui::End();
+}
+
+// What Chris or Chef says
+static void drawMessage()
+{
+	if (messageTime > 0.0f)
+	{
+		beginWindow("Message", 0.5f, 1.0f, 720.0f);
+		showTitle(messageSpeaker.c_str(), 22.0f);
+		ImGui::TextWrapped("%s", messageText.c_str());
+		ImGui::End();
+	}
+}
+
+// What the player can do here
+static void drawHint()
+{
+	std::string hint = getHint();
+	if (!hint.empty())
+	{
+		beginWindow("Hint", 0.5f, 0.78f, 520.0f);
+		ImGui::TextWrapped("%s", hint.c_str());
+		ImGui::End();
+	}
+}
+
+// An arrow above the place of the current task. If the place is not on the screen, the arrow is at the side to turn to
+static void drawMarker()
+{
+	Node* target = getTaskTarget();
+	if (target == nullptr)
+		return;
+
+	glm::vec3 place = target->getWorldPosition();
+	glm::vec4 point = getViewProjection() * glm::vec4(place + glm::vec3(0.0f, 0.8f, 0.0f), 1.0f);
+
+	// Division by w gives the place on the screen, between -1 and 1. A negative w means behind the camera
+	float x = point.x / std::max(point.w, 0.1f);
+	float y = glm::clamp(point.y / std::max(point.w, 0.1f), -0.5f, 0.8f);
+	if (point.w < 0.0f || std::abs(x) > 0.92f)
+	{
+		x = point.x > 0.0f ? 0.92f : -0.92f;
+		y = 0.0f;
+	}
+
+	ImVec2 screen = ImGui::GetMainViewport()->Size;
+	ImVec2 p((x + 1.0f) / 2.0f * screen.x, (1.0f - y) / 2.0f * screen.y);
+	float s = 12.0f * getScale();
+	std::string text = std::to_string((int)glm::distance(place, player.node->position)) + " m";
+
+	ImDrawList* list = ImGui::GetBackgroundDrawList();
+	ImVec2 size = ImGui::CalcTextSize(text.c_str());
+	ImVec2 corner(p.x - size.x / 2.0f, p.y - 1.3f * s - size.y);
+	list->AddTriangleFilled(ImVec2(p.x - s, p.y - s), ImVec2(p.x + s, p.y - s), ImVec2(p.x, p.y + 0.6f * s), ImGui::GetColorU32(GOLD));
+	list->AddRectFilled(ImVec2(corner.x - 0.6f * s, corner.y), ImVec2(corner.x + size.x + 0.6f * s, corner.y + size.y), ImGui::GetColorU32(ImGuiCol_WindowBg), 0.5f * s);
+	list->AddText(corner, ImGui::GetColorU32(GOLD), text.c_str());
 }
 
 // Shows an object and its children as a tree
@@ -151,46 +303,177 @@ static void showNode(const Node& node)
 static void drawInfoWindow()
 {
 	ImGui::PushFont(nullptr, 15.0f);
-	beginWindow("Info", 1.0f, 0.0f, 300.0f);
-	ImGui::Text("Average: %.2f ms/frame (%.0f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+	beginWindow("Info", 1.0f, 0.0f, 290.0f);
+	ImGui::Text("Application average %.2f ms/frame", 1000.0f / ImGui::GetIO().Framerate);
 	ImGui::Text("Rendered objects: %d", renderedObjects);
 	ImGui::Text("Window size: %d x %d", window.getWidth(), window.getHeight());
-	if (scene != nullptr)
-		showNode(*scene);
+
+	// The tree can be longer than the screen, so it has its own scroll bar
+	ImGui::BeginChild("Tree", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AutoResizeY);
+	showNode(*scene);
+	ImGui::EndChild();
 	ImGui::End();
 	ImGui::PopFont();
 }
 
+// An empty square that is filled later with a 3D model
+static void addItemView(std::vector<ItemView>& views, int item)
+{
+	ImVec2 place = ImGui::GetItemRectMin();
+	ImVec2 size = ImGui::GetItemRectSize();
+	float pixels = ImGui::GetIO().DisplayFramebufferScale.x;		// 2 on some Mac screens, else 1
+	views.push_back({ item, place.x * pixels, place.y * pixels, size.x * pixels });
+}
+
+// The left side has all the items, the right side has the chosen one to look at, to hold and to use
+static void drawInventory(std::vector<ItemView>& views)
+{
+	static int chosen = NO_ITEM;
+	if (!hasItem(chosen))
+		chosen = inventory.empty() ? NO_ITEM : inventory.front();
+
+	beginWindow("Inventory", 1.0f, 1.0f, 850.0f);		// beside the task, because it shows the recipe
+	showTitle("Inventory", 34.0f);
+	float slot = 112.0f * getScale();
+
+	ImGui::BeginChild("Items", ImVec2(4.4f * slot, 3.9f * slot));
+	if (inventory.empty())
+		ImGui::TextWrapped("Empty. The things you find on the island will be here.");
+	for (size_t i = 0; i < inventory.size(); i++)
+	{
+		int item = inventory[i];
+		if (i % 4 != 0)
+			ImGui::SameLine();
+		ImGui::PushStyleColor(ImGuiCol_Button, item == chosen ? ImVec4(0.55f, 0.38f, 0.16f, 1.0f) : ImVec4(0.30f, 0.19f, 0.12f, 1.0f));
+		if (ImGui::Button((std::string("##") + ITEMS[item].name).c_str(), ImVec2(slot, slot)))
+			chosen = item;
+		addItemView(views, item);
+		ImGui::PopStyleColor();
+	}
+	ImGui::EndChild();
+	ImGui::SameLine();
+
+	ImGui::BeginChild("Chosen", ImVec2(0.0f, 3.9f * slot));
+	if (chosen != NO_ITEM)
+	{
+		ImGui::Dummy(ImVec2(2.0f * slot, 2.0f * slot));
+		addItemView(views, chosen);
+		showTitle(ITEMS[chosen].name, 26.0f);
+		ImGui::TextWrapped("%s", ITEMS[chosen].description);
+
+		if (ImGui::Button(heldItem == chosen ? "Put away" : "Hold", ImVec2(1.5f * slot, 0.0f)))
+			holdItem(heldItem == chosen ? NO_ITEM : chosen);
+		ImGui::SameLine();
+		if (ImGui::Button("Use", ImVec2(1.2f * slot, 0.0f)))
+		{
+			gameState = PLAYING;		// first, because the last ingredient changes the state again
+			useItem(chosen);
+		}
+	}
+	ImGui::EndChild();
+
+	if (wideButton("Close (I)"))
+		gameState = PLAYING;
+	ImGui::End();
+}
+
 static void drawPauseWindow()
 {
-	beginWindow("Paused", 0.5f, 0.5f, 380.0f);
+	beginWindow("Paused", 0.5f, 0.5f, 620.0f);
 	showTitle("Paused", 38.0f);
 	if (wideButton("Continue"))
 		gameState = PLAYING;
+	if (wideButton("Save game"))
+		saveGame();
+	if (wideButton("Load game"))
+		loadGame();
 	if (wideButton("Main menu"))
 		gameState = MENU;
 	if (wideButton("Quit"))
-		glfwSetWindowShouldClose(window.getWindow(), GLFW_TRUE);
+		quitGame();
+	ImGui::Separator();
+	showControls();
+	ImGui::End();
+}
+
+static void drawLostWindow()
+{
+	beginWindow("Lost", 0.5f, 0.5f, 620.0f);
+	showTitle("ELIMINATED!", 44.0f);
+	ImGui::TextWrapped("You have no hearts left. The Boat of Losers is waiting for you at the dock.");
+	if (wideButton("Try again"))
+		startNewGame(currentScene);
+	if (wideButton("Load game"))
+		loadGame();
+	if (wideButton("Main menu (Enter)"))
+		gameState = MENU;
+	ImGui::End();
+}
+
+static void drawWonWindow()
+{
+	beginWindow("Won", 0.5f, 0.5f, 760.0f);
+	showTitle("TOTAL DRAMA ISLAND CHAMPION!", 40.0f);
+	ImGui::TextWrapped("Chef tastes the dish. He looks for something to complain about... and finds nothing. \"Not bad, maggot. You pass.\"\n\n"
+		"Then Chris jumps in, as dramatic as always:\n"
+		"\"Well, well, well! You survived the beach, collected the flags, made it through Chef's obstacles, and somehow even managed to impress him! "
+		"I guess there's only one thing left to say... %s, you are the Total Drama Island Champion!\"", character == GWEN ? "Gwen" : "Duncan");
+	ImGui::Separator();
+	ImGui::Text("Time: %d:%02d", (int)gameTime / 60, (int)gameTime % 60);
+	ImGui::Text("Marshmallows: %d of %d", marshmallows, allMarshmallows);
+	showTitle((std::string("Rank: ") + getRank()).c_str(), 34.0f);
+	if (wideButton("Main menu (Enter)"))
+		gameState = MENU;
 	ImGui::End();
 }
 
 void drawGui()
 {
-	if (gameState == MENU)
+	std::vector<ItemView> itemViews;
+
+	switch (gameState)
 	{
+	case MENU:
 		drawMenu();
-	}
-	else if (gameState == LOADING)
-	{
+		drawMessage();
+		break;
+	case LOADING:
 		drawLoadingScreen();
-	}
-	else
-	{
+		break;
+	case STORY:
 		drawInfoWindow();
-		if (gameState == PAUSED)
-			drawPauseWindow();
+		drawStory();
+		break;
+	case PLAYING:
+		drawMarker();
+		drawInfoWindow();
+		drawTaskWindow();
+		drawHint();
+		drawMessage();
+		break;
+	case INVENTORY:
+		drawInfoWindow();
+		drawTaskWindow();
+		drawInventory(itemViews);
+		break;
+	case PAUSED:
+		drawInfoWindow();
+		drawTaskWindow();
+		drawPauseWindow();
+		drawMessage();
+		break;
+	case LOST:
+		drawInfoWindow();
+		drawLostWindow();
+		drawMessage();
+		break;
+	case WON:
+		drawInfoWindow();
+		drawWonWindow();
+		break;
 	}
 
 	ImGui::Render();
 	ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+	drawItems(itemViews);
 }
