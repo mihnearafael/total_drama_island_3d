@@ -13,7 +13,7 @@
 #include "imgui/imgui_internal.h"
 
 int failures = 0;
-bool drawing = false;
+bool drawing = getenv("DRAW_ALL") != nullptr;		// DRAW_ALL=1: draw and show every frame, like the real game
 long frameCount = 0;
 double simulatedTime = 1.0;
 bool quitExpected = false;
@@ -112,6 +112,7 @@ extern "C"
 		GLenum error;
 		while ((error = glGetError()) != GL_NO_ERROR) check(false, "OpenGL error " + std::to_string(error));
 		if (drawing) __real_glfwSwapBuffers(w);
+		else if (drawThisFrame) glFinish();		// without this the renderer keeps the work of all these frames in memory
 		drawThisFrame = false;
 	}
 }

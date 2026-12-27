@@ -264,7 +264,7 @@ static void plan(glm::ivec2 goal)
 	}
 }
 
-static glm::vec3 nextPoint(glm::vec3 from, glm::vec3 goal)
+static glm::vec3 findNextPoint(glm::vec3 from, glm::vec3 goal)
 {
 	plan(cellOf(goal));
 	glm::ivec2 c = cellOf(from);
@@ -299,6 +299,18 @@ static glm::vec3 nextPoint(glm::vec3 from, glm::vec3 goal)
 	return target;
 }
 
+// Crossing the corner of a blocked cell the bot keeps its last goal, otherwise it turns around at every such corner.
+// isBlocked = it does not get on for some time, so something is really in the way
+static glm::vec3 nextPoint(glm::vec3 from, glm::vec3 goal, bool isBlocked)
+{
+	static glm::vec3 last(1000);
+	glm::ivec2 c = cellOf(from);
+	float distance = glm::distance(glm::vec3(from.x, 0, from.z), last);
+	if (!isFreeCell(c.x, c.y) && !isBlocked && distance > 0.1f && distance < 1.5f) return last;
+	last = findNextPoint(from, goal); last.y = 0;
+	return last;
+}
+
 // ---------- the keys
 
 static void setKey(int k, bool down)
@@ -328,6 +340,40 @@ static void steer(glm::vec3 direction)
 
 static void jump() { key(GLFW_KEY_SPACE, true); step(frameTime); key(GLFW_KEY_SPACE, false); }
 
+// CHAOS=1: while the bot plays, somebody pauses, saves and loads, turns the window into another size, opens the inventory or lets the
+// computer freeze, about every 3 seconds. The game must still be won
+long disturbances[7] = {};
+void disturb()
+{
+	static std::mt19937 random(pilotRandom());
+	static double next = 0;
+	if (next > simulatedTime + 10) next = 0;
+	if (gameState != PLAYING || simulatedTime < next) return;
+	next = simulatedTime + 1 + random() % 4;
+	int what = random() % 7;
+	disturbances[what]++;
+	int task = currentTask; size_t items = inventory.size(); glm::vec3 place = player.node->position;
+	switch (what)
+	{
+	case 0: tap(GLFW_KEY_ESCAPE); frames(1 + random() % 20); if (random() % 2) tap(GLFW_KEY_ESCAPE); else check(click("Continue"), "no Continue button"); step(); break;
+	case 1:
+		if (player.flightTime > 0) break;
+		tap(GLFW_KEY_F5); step(); if (gameState != PLAYING) break;
+		tap(GLFW_KEY_F9); for (int i = 0; i < 400 && gameState == LOADING; i++) step();
+		if (gameState == STORY) tap(GLFW_KEY_ENTER);
+		mapOfScene = 0; playerWasMoved = true; step();
+		check(gameState == PLAYING || gameState == LOST, "not playing after loading, state " + std::to_string(gameState));
+		if (gameState == PLAYING) check(currentTask >= task && inventory.size() >= items && glm::distance(player.node->position, place) < 6, "another place or task after saving and loading: " + std::to_string(glm::distance(player.node->position, place)) + " m away, task " + std::to_string(currentTask) + " instead of " + std::to_string(task));
+		break;
+	case 2: resizeWindow(200 + random() % 1700, 150 + random() % 1000); frames(3); if (random() % 2) resizeWindow(1280, 720); step(); break;
+	case 3: { const double FREEZE[] = { 0.3, 1.0, 5.0, 60.0 }; playerWasMoved = true; step(FREEZE[random() % 4]); playerWasMoved = true; } break;
+	case 4: tap(GLFW_KEY_I); frames(1 + random() % 20); if (gameState == INVENTORY) tap(GLFW_KEY_I); step(); break;
+	case 5: { const double RATES[] = { 20, 30, 37, 60, 120, 144, 240 }; frameTime = 1 / RATES[random() % 7]; } break;
+	case 6: mouse(100 + random() % 800, 100 + random() % 500); mouseButton(1, true); frames(2); mouse(100 + random() % 800, 100 + random() % 500); frames(3); mouseButton(1, false); step(); break;
+	}
+	playerWasMoved = true;
+}
+
 bool walkTo(glm::vec3 goal, float closeEnough, double timeLimit)
 {
 	if (mapOfScene != currentScene) { makeMap(); plannedGoal = glm::ivec2(-1, -1); }
@@ -338,6 +384,8 @@ bool walkTo(glm::vec3 goal, float closeEnough, double timeLimit)
 
 	while (simulatedTime < end && gameState == PLAYING && currentTask == startTask)
 	{
+		static const bool isChaos = getenv("CHAOS") != nullptr;
+		if (isChaos) { disturb(); if (gameState != PLAYING || currentTask != startTask) break; if (mapOfScene != currentScene) { makeMap(); plannedGoal = glm::ivec2(-1, -1); } }
 		glm::vec3 p = player.node->position;
 		glm::vec3 way = goal - p; way.y = 0;
 		if (glm::length(way) < closeEnough) { stopWalking(); return true; }
@@ -347,7 +395,7 @@ bool walkTo(glm::vec3 goal, float closeEnough, double timeLimit)
 		if (glm::distance(newPlace, chefPlace) > 0.4f) { chefPlace = newPlace; plannedGoal = glm::ivec2(-1, -1); }
 
 		if (glm::distance(p, lastPlace) > 0.5f) { lastPlace = p; lastMove = simulatedTime; }
-		steer(nextPoint(p, goal) - p);
+		steer(nextPoint(p, goal, simulatedTime - lastMove > 0.5) - p);
 		if (player.onGround && simulatedTime - lastMove > 1.0) { jump(); lastMove = simulatedTime; }
 		step(frameTime);
 	}
@@ -591,6 +639,7 @@ Result playGame(int camper, int firstScene, unsigned seed)
 	releaseKeys();
 	result.won = gameState == WON;
 	result.seconds = simulatedTime - start;
+	if (getenv("CHAOS")) { std::cout << "disturbed:"; for (long d : disturbances) std::cout << " " << d; std::cout << std::endl; }
 	return result;
 }
 

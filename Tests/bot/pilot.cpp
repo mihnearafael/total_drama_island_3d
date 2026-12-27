@@ -259,6 +259,8 @@ bool followWay(const Way& way, float closeEnough, double timeLimit)
 	glm::vec3 lastPlace = player.node->position; int blockedParts = 0;
 	while (simulatedTime < end && gameState == PLAYING && currentTask == startTask)
 	{
+		static const bool isChaos = getenv("CHAOS") != nullptr;
+		if (isChaos) { disturb(); if (gameState != PLAYING || currentTask != startTask) break; }
 		Guide guide = way();
 		if (glm::distance(flat(player.node->position), flat(guide.end)) < closeEnough && player.onGround) { stopRunning(); return true; }
 

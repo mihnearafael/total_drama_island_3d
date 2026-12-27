@@ -1514,6 +1514,7 @@ static void testSizes()
 
 static void testLong(int seconds)
 {
+	if (getenv("DRAW_ALL")) resizeWindow(320, 200);		// small pictures are drawn faster
 	startScene(CAMP);
 	long first = 0;
 	for (long i = 0; i < seconds * 60L; i++)
