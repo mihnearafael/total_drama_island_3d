@@ -11,6 +11,7 @@ layout (location = 2) in vec2 texCoords;		// x = depth of the water
 out vec3 fragPos;
 out vec3 normal;
 out float depth;
+out float height;		// above the calm water
 
 uniform mat4 MVP;
 uniform mat4 model;
@@ -28,17 +29,19 @@ struct Wave
 
 const int COUNT = 4;
 const Wave WAVES[COUNT] = Wave[COUNT](
-	Wave(0.09f, vec2(0.80f, 0.60f), 23.0f, 3.2f),
-	Wave(0.06f, vec2(-0.28f, 0.96f), 16.0f, 2.6f),
-	Wave(0.05f, vec2(0.96f, -0.28f), 11.5f, 2.2f),
-	Wave(0.03f, vec2(-0.60f, -0.80f), 8.5f, 1.9f)
+	Wave(0.28f, vec2(0.80f, 0.60f), 23.0f, 3.2f),
+	Wave(0.18f, vec2(-0.28f, 0.96f), 16.0f, 2.6f),
+	Wave(0.12f, vec2(0.96f, -0.28f), 11.5f, 2.2f),
+	Wave(0.08f, vec2(-0.60f, -0.80f), 8.5f, 1.9f)
 );
-const float STEEPNESS = 0.7f;		// 0 = simple sine waves, 1 = the tops are as sharp as possible
+const float STEEPNESS = 0.85f;		// 0 = simple sine waves, 1 = the tops are as sharp as possible
 
 void main()
 {
-	// Low waves in shallow water, and none far away, where the squares of the grid are too large for them
-	float strength = smoothstep(0.0f, 2.5f, texCoords.x) * (1.0f - smoothstep(120.0f, 240.0f, distance(viewPos.xz, pos.xz)));
+	// Low waves in the lagoon and near the shore, high waves in the deep sea.
+	// None far away, where the squares of the grid are too large for them
+	float strength = 0.25f * smoothstep(0.0f, 2.5f, texCoords.x) + 0.75f * smoothstep(3.6f, 4.4f, texCoords.x);
+	strength *= 1.0f - smoothstep(120.0f, 240.0f, distance(viewPos.xz, pos.xz));
 
 	vec3 place = pos;
 	normal = vec3(0.0f, 1.0f, 0.0f);
@@ -58,7 +61,8 @@ void main()
 		normal.y -= Q * w * A * sin(angle);
 	}
 
-	depth = texCoords.x + place.y;
+	height = place.y;
+	depth = texCoords.x + height;
 	fragPos = vec3(model * vec4(place, 1.0f));
 	gl_Position = MVP * vec4(place, 1.0f);
 }

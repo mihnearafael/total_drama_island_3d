@@ -3,6 +3,7 @@
 in vec3 fragPos;
 in vec3 normal;
 in float depth;
+in float height;
 
 out vec4 fragColor;
 
@@ -34,6 +35,9 @@ void main()
 	float shore = 0.35f + 0.12f * sin(1.1f * time + 0.35f * (fragPos.x + fragPos.z)) + 0.06f * sin(2.3f * fragPos.x - 1.9f * fragPos.z);
 	float foam = 1.0f - smoothstep(0.4f * shore, shore, depth);
 	water = mix(water, vec3(0.95f), 0.8f * foam);
+
+	// The highest tops of the waves are lighter
+	water = mix(water, vec3(0.40f, 0.92f, 0.95f), 0.6f * smoothstep(0.15f, 0.60f, height));
 
 	vec3 result = mix(water * (ambientColor + diff * lightColor), skyColor, reflection) + 0.6f * spec * lightColor;
 

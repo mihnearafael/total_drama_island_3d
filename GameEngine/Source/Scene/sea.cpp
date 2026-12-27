@@ -4,8 +4,8 @@
 
 #include "terrain.hpp"
 
-static const float SQUARE = 3.0f;			// the side of a square around the island, in meters
-static const int SQUARES_NEAR = 75;			// from the middle to the end of these small squares
+static const float SQUARE = 2.0f;			// the side of a square around the island, in meters
+static const int SQUARES_NEAR = 112;			// from the middle to the end of these small squares
 static const int SQUARES_FAR = 14;			// after them every square is larger than the one before
 static const float GROWTH = 1.25f;
 
