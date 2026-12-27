@@ -31,7 +31,8 @@ target_compile_definitions(bot PRIVATE IMGUI_ENABLE_TEST_ENGINE)
 target_include_directories(bot PRIVATE ${GAME}/Dependencies/Include ${GAME}/Source)
 target_compile_options(bot PRIVATE -g -Wall)
 target_link_libraries(bot PRIVATE OpenGL::GL glfw GLEW::GLEW Threads::Threads)
-foreach(NAME glfwPollEvents glfwWaitEvents glfwGetTime glfwSwapBuffers glfwSwapInterval glfwGetCursorPos glDrawElements glClear)
+foreach(NAME glfwPollEvents glfwWaitEvents glfwGetTime glfwSwapBuffers glfwSwapInterval glfwGetCursorPos glDrawElements glClear _Z9drawScenev
+        _Z32ImGui_ImplOpenGL3_RenderDrawDataP10ImDrawData)
     target_link_options(bot PRIVATE -Wl,--wrap=${NAME})
 endforeach()
 # The program reads the shaders and the resources from its own folder

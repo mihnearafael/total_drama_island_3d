@@ -1,7 +1,10 @@
 // Commands for the test program. usage: bot script < commands
 #include "driver.hpp"
+#include "play.hpp"
+#include "Items/pickups.hpp"
 #include "Player/player.hpp"
 #include "Player/followCamera.hpp"
+#include <chrono>
 #include <iostream>
 #include <map>
 #include <sstream>
@@ -43,10 +46,32 @@ static void runScript()
 	}
 }
 
+// Whole games from the menu to the winning screen. usage: bot play <first seed> <how many> [frames per second]
+static void runPlay(unsigned firstSeed, int count, double fps)
+{
+	frameTime = 1.0 / fps;
+	for (int i = 0; i < count; i++)
+	{
+		unsigned seed = firstSeed + i;
+		int camper = seed % 2, first = seed % 4 < 3 ? CAMP : KITCHEN;
+		auto start = std::chrono::steady_clock::now();
+		Result r = playGame(camper, first, seed);
+		double real = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+		std::cout << "seed " << seed << (camper == GWEN ? " Gwen " : " Duncan ") << (first == CAMP ? "from the camp: " : "from the kitchen: ") << (r.won ? "won" : "NOT WON ") << r.problem
+			<< ", deaths " << r.deaths << ", " << (int)r.seconds << " s, hearts " << player.hearts << ", marshmallows " << marshmallows << "/" << allMarshmallows << ", rank " << getRank() << " (" << real << " s real time)" << std::endl;
+		check(r.won, "game " + std::to_string(seed) + " was not won: " + r.problem);
+		if (!r.won) return;
+		step();
+		check(click("Main menu (Enter)"), "no way back to the menu");
+		step();
+	}
+}
+
 int runTest(int argc, char** argv)
 {
 	std::string mode = argc > 1 ? argv[1] : "script";
 	frame();
 	if (mode == "script") runScript();
+	if (mode == "play") runPlay(argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 4 ? atof(argv[4]) : 60);
 	return failures == 0 ? 0 : 1;
 }

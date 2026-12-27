@@ -107,6 +107,20 @@ extern "C"
 	}
 }
 
+// The scene is drawn only sometimes, so that many games can be played in a short time
+void __real__Z9drawScenev() __asm__("__real__Z9drawScenev");
+void __wrap__Z9drawScenev() __asm__("__wrap__Z9drawScenev");
+void __wrap__Z9drawScenev()
+{
+	if (drawing || drawThisFrame || frameCount % 40 == 0) __real__Z9drawScenev();
+}
+void __real_drawWindows(ImDrawData* data) __asm__("__real__Z32ImGui_ImplOpenGL3_RenderDrawDataP10ImDrawData");
+void __wrap_drawWindows(ImDrawData* data) __asm__("__wrap__Z32ImGui_ImplOpenGL3_RenderDrawDataP10ImDrawData");
+void __wrap_drawWindows(ImDrawData* data)
+{
+	if (drawing || drawThisFrame || frameCount % 40 == 0) __real_drawWindows(data);
+}
+
 // ---------- keyboard, mouse, window
 
 void key(int k, bool down)
@@ -127,6 +141,7 @@ void shot(const std::string& name)
 	frame(0.0001);
 }
 
+void check(bool condition, const char* what) { if (!condition) check(condition, std::string(what)); }
 void check(bool condition, const std::string& what)
 {
 	if (condition) return;
@@ -156,9 +171,15 @@ bool hasButton(const std::string& label)
 
 bool click(const std::string& label)
 {
-	if (!hasButton(label)) return false;
-	ImVec2 center = widgets[label].box.GetCenter();
-	mouse(center.x, center.y); frame();
+	// A new window needs a few frames to find its size, so wait until the button stands still under the mouse
+	for (int i = 0; i < 10; i++)
+	{
+		if (!hasButton(label)) return false;
+		ImVec2 center = widgets[label].box.GetCenter();
+		mouse(center.x, center.y); frame();
+		ImVec2 now = widgets[label].box.GetCenter();
+		if (hasButton(label) && now.x == center.x && now.y == center.y) break;
+	}
 	mouseButton(GLFW_MOUSE_BUTTON_LEFT, true); frame();
 	mouseButton(GLFW_MOUSE_BUTTON_LEFT, false); frame();
 	return true;

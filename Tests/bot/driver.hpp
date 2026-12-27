@@ -22,7 +22,8 @@ bool hasButton(const std::string& label);			// is there a button (or any widget)
 bool click(const std::string& label);				// a real mouse click on it, false if there is none
 void resize(int width, int height);
 void shot(const std::string& name);					// one drawn frame, saved as <name>.ppm
-void check(bool condition, const std::string& what);	// counts and prints the failures
+void check(bool condition, const char* what);			// counts and prints the failures
+void check(bool condition, const std::string& what);
 extern int failures;
 extern bool drawing;								// draw every frame (slow) or only the screenshots
 extern long frameCount;

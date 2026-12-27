@@ -138,7 +138,7 @@ void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt
 
 	// The ground. When walking downhill the body stays on the slope instead of falling in small jumps
 	float ground = getGroundHeight(position.x, position.z);
-	bool walksDownhill = wasOnGround && velocity.y <= 0.0f && position.y < ground + 0.1f;
+	bool walksDownhill = wasOnGround && !onGround && velocity.y <= 0.0f && position.y < ground + 0.1f;
 	if (position.y <= ground || walksDownhill)
 	{
 		position.y = ground;

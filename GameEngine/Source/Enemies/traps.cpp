@@ -11,7 +11,7 @@
 static const float ROPE_LENGTH = 3.6f;
 static const float SWING_ANGLE = 62.0f;		// degrees
 static const float SWING_SPEED = 1.7f;		// radians in a second
-static const float SPIN_SPEED = 85.0f;		// degrees in a second
+static const float SPIN_SPEED = 70.0f;		// degrees in a second
 
 // Rows of spikes on the mountain trail and in Barrel Alley: x, z, turn
 static const glm::vec3 SPIKES[] =

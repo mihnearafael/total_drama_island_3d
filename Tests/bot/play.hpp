@@ -1,0 +1,25 @@
+// A bot that plays the game like a person: only with keys and mouse clicks
+#pragma once
+#include "driver.hpp"
+
+struct Result
+{
+	bool won = false;
+	int deaths = 0;
+	double seconds = 0;
+	std::string problem;		// why the bot gave up, empty if it did not
+};
+
+// From the main menu to the winning screen. firstScene = CAMP or KITCHEN
+Result playGame(int camper, int firstScene, unsigned seed);
+
+// The rules that must hold in every frame, whatever the player does
+void checkWorld();
+
+// One frame, then all the rules
+void step(double seconds = 1.0 / 60.0);
+
+// Walks to a place with the keys. Returns false if it did not arrive in time
+bool walkTo(glm::vec3 goal, float closeEnough, double timeLimit);
+
+extern double frameTime;		// used by the bot for every frame, so the same game can be played at 20 or 240 FPS
