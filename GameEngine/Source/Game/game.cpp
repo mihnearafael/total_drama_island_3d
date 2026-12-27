@@ -17,6 +17,7 @@
 #include "../Player/player.hpp"
 #include "../Save/save.hpp"
 #include "../Scene/camp.hpp"
+#include "../Scene/scenery.hpp"
 #include "../Scene/kitchen.hpp"
 #include "../Scene/lights.hpp"
 #include "../Scene/platforms.hpp"
@@ -68,7 +69,6 @@ static void buildScene()
 	if (currentScene == CAMP)
 	{
 		buildCamp();
-		createTraps();
 		createBarrels();
 		createPlayer(glm::vec3(0.0f, 0.2f, 55.0f), 180.0f);
 		resetCamera(180.0f);
@@ -81,6 +81,8 @@ static void buildScene()
 		resetCamera(180.0f);
 		player.hearts = std::max(player.hearts, 2.0f);		// nobody starts the kitchen almost eliminated
 	}
+
+	createTraps();
 
 	// The items from the scene before need their models again
 	for (int item : inventory)
@@ -118,15 +120,16 @@ static void updateWorld(float dt)
 	if (currentScene == CAMP)
 	{
 		updateCamp();
+		updateScenery();
 		updatePlatforms(dt);
 		updateBarrels(dt);
-		updateTraps(dt);
 	}
 	else
 	{
 		updateKitchen();
 		updateChef(dt);
 	}
+	updateTraps(dt);
 
 	if (player.hearts <= 0.0f)
 	{

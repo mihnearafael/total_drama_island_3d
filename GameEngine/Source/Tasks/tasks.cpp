@@ -44,7 +44,9 @@ void startTasks(int sceneNumber)
 	placedIngredients = 0;
 	messageTime = 0.0f;
 
-	recipe = { TOMATO, CHEESE, FISH, EGG, CARROT };
+	recipe.clear();
+	for (int item = FIRST_INGREDIENT; item <= LAST_INGREDIENT; item++)
+		recipe.push_back(item);
 	std::shuffle(recipe.begin(), recipe.end(), randomNumbers);
 }
 
@@ -58,9 +60,19 @@ const char* getTaskTitle()
 static int countIngredients()
 {
 	int count = 0;
-	for (int item = TOMATO; item <= CARROT; item++)
+	for (int item = FIRST_INGREDIENT; item <= LAST_INGREDIENT; item++)
 		count += hasItem(item);
 	return count;
+}
+
+// Chef's list: what the player still has to find
+static std::string getMissingIngredients()
+{
+	std::string names;
+	for (int item = FIRST_INGREDIENT; item <= LAST_INGREDIENT; item++)
+		if (!hasItem(item))
+			names += (names.empty() ? "" : ", ") + std::string(ITEMS[item].name);
+	return names;
 }
 
 // Only the current task is ever shown
@@ -79,7 +91,8 @@ std::string getTaskText()
 			return "The key is beside the totem pole, in the middle of the camp. Take it with E.";
 		return "Bring the key to the door of Chef's cabin and use it.";
 	case TASK_INGREDIENTS:
-		return "Search the kitchen and take the ingredients with E. Keep away from Chef! Found: " + std::to_string(countIngredients()) + " of 5";
+		return "Search all six rooms of the house and take the ingredients with E. Keep away from Chef! Found: "
+			+ std::to_string(countIngredients()) + " of " + std::to_string(INGREDIENT_COUNT) + "\nStill on Chef's list: " + getMissingIngredients();
 	case TASK_RECIPE:
 	{
 		std::string text = "Use the ingredients at the big table, in this order:";
@@ -105,8 +118,8 @@ static bool isNear(const Node* node, float distance)
 // The item that is close enough to be taken with E, or NO_ITEM
 static int getItemInReach()
 {
-	int first = currentTask == TASK_CABIN ? KEY : TOMATO;
-	int last = currentTask == TASK_CABIN ? KEY : CARROT;
+	int first = currentTask == TASK_CABIN ? KEY : FIRST_INGREDIENT;
+	int last = currentTask == TASK_CABIN ? KEY : LAST_INGREDIENT;
 
 	if (currentTask == TASK_CABIN || currentTask == TASK_INGREDIENTS)
 		for (int item = first; item <= last; item++)
@@ -141,7 +154,7 @@ std::string getHint()
 		return "E: let the catapult throw you back to the camp";
 	if (isAtDoor() && hasItem(KEY))
 		return heldItem == KEY ? "E: use the key" : "Open the inventory (I) and use the key";
-	if (isAtTable() && heldItem >= TOMATO && heldItem <= CARROT)
+	if (isAtTable() && heldItem >= FIRST_INGREDIENT && heldItem <= LAST_INGREDIENT)
 		return std::string("E: put the ") + ITEMS[heldItem].name + " on the table. I: choose another one";
 	if (isAtTable())
 		return "Open the inventory (I) and use the right ingredient";
@@ -204,8 +217,10 @@ void interact()
 		takeItem(item);
 		if (item == KEY)
 			showMessage("Chris", "You have the key! Chef's cabin is east of the campfire.");
-		else if (countIngredients() == 5)
+		else if (countIngredients() == INGREDIENT_COUNT)
 			finishTask();
+
+		saveCheckpoint();		// nobody has to find an ingredient twice
 	}
 	else if (isAtCatapult())
 	{
@@ -225,7 +240,9 @@ static void placeIngredient(int item)
 		removeItem(item);
 
 		Node* node = scene->find(ITEMS[item].name);
-		node->position = scene->find("Table")->position + glm::vec3(-1.4f + 0.7f * placedIngredients, 1.3f, 0.3f);
+		int column = placedIngredients % 5;		// two rows of five
+		int row = placedIngredients / 5;
+		node->position = scene->find("Table")->position + glm::vec3(-1.4f + 0.7f * column, 1.3f, 0.4f - 0.8f * row);
 		node->visible = true;
 
 		placedIngredients++;
@@ -254,7 +271,7 @@ void useItem(int item)
 		removeItem(KEY);
 		showMessage("Chris", "The door is open. Good luck, Chef is in a very bad mood today!");
 	}
-	else if (item >= TOMATO && item <= CARROT && isAtTable())
+	else if (item >= FIRST_INGREDIENT && item <= LAST_INGREDIENT && isAtTable())
 	{
 		placeIngredient(item);
 	}

@@ -57,18 +57,18 @@ static void runScript()
 }
 
 // Whole games from the menu to the winning screen. usage: bot play <first seed> <how many> [frames per second]
-static void runPlay(unsigned firstSeed, int count, double fps)
+static void runPlay(unsigned firstSeed, int count, double fps, bool onlyHouse = false)
 {
 	frameTime = 1.0 / fps;
 	for (int i = 0; i < count; i++)
 	{
 		unsigned seed = firstSeed + i;
-		int camper = seed % 2, first = seed % 4 < 3 ? CAMP : KITCHEN;
+		int camper = seed % 2, first = seed % 4 < 3 && !onlyHouse ? CAMP : KITCHEN;
 		auto start = std::chrono::steady_clock::now();
 		Result r = playGame(camper, first, seed);
 		double real = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 		std::cout << "seed " << seed << (camper == GWEN ? " Gwen " : " Duncan ") << (first == CAMP ? "from the camp: " : "from the kitchen: ") << (r.won ? "won" : "NOT WON ") << r.problem
-			<< ", deaths " << r.deaths << ", " << (int)r.seconds << " s, hearts " << player.hearts << ", marshmallows " << marshmallows << "/" << allMarshmallows << ", rank " << getRank() << " (" << real << " s real time)" << std::endl;
+			<< ", deaths " << r.deaths << ", hits " << hits << ", " << (int)r.seconds << " s, hearts " << player.hearts << ", marshmallows " << marshmallows << "/" << allMarshmallows << ", rank " << getRank() << " (" << real << " s real time)" << std::endl;
 		check(r.won, "game " + std::to_string(seed) + " was not won: " + r.problem);
 		if (!r.won) return;
 		step();
@@ -105,6 +105,12 @@ int runTest(int argc, char** argv)
 	if (mode == "rules") runRules(argc > 2 ? argv[2] : "", argc > 3 ? atoi(argv[3]) : 1);
 	if (mode == "monkey") runMonkey(argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 4 ? atoi(argv[4]) : 20000);
 	if (mode == "play") runPlay(argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 4 ? atof(argv[4]) : 60);
+	if (mode == "house")		// like play, but only Chef's house. usage: bot house <first seed> <how many> [plans] [frames per second] [mistakes in percent]
+	{
+		if (argc > 4) plansForEachStep = atoi(argv[4]);
+		if (argc > 6) mistakes = atoi(argv[6]);
+		runPlay(argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 5 ? atof(argv[5]) : 60, true);
+	}
 	if (mode == "trial")
 	{
 		if (argc > 5) plansForEachStep = atoi(argv[5]);

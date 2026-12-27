@@ -3,7 +3,11 @@
 #include <vector>
 
 // Everything that can be carried, in the order of the table ITEMS
-enum ItemType { RED_FLAG, BLUE_FLAG, GOLDEN_FLAG, KEY, TOMATO, CHEESE, FISH, EGG, CARROT, NO_ITEM };
+enum ItemType { RED_FLAG, BLUE_FLAG, GOLDEN_FLAG, KEY, TOMATO, CHEESE, FISH, EGG, CARROT,
+	BREAD, MUSHROOM, PUMPKIN, MILK, CHILI, NO_ITEM };
+const int FIRST_INGREDIENT = TOMATO;
+const int LAST_INGREDIENT = CHILI;
+const int INGREDIENT_COUNT = LAST_INGREDIENT - FIRST_INGREDIENT + 1;
 
 struct Item
 {

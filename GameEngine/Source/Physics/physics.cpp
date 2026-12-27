@@ -177,12 +177,12 @@ static float getCeiling(glm::vec3 position, const std::vector<Triangle>& triangl
 	return ceiling;
 }
 
-// Moves the body to a new place, or next to it if something solid is in the way. Returns false if there is no room
-static bool goTo(glm::vec3 place, glm::vec3& position, glm::vec3& velocity, bool& onGround, const std::vector<Triangle>& triangles)
+// Moves the body to a new place, or next to it if one of the walls is in the way. Returns false if there is no room
+static bool goTo(glm::vec3 place, glm::vec3& position, glm::vec3& velocity, bool& onGround, const std::vector<Triangle>& walls, const std::vector<Triangle>& triangles)
 {
 	// Only the triangles close to the body are known, so nothing can push it farther than a little
 	glm::vec3 wanted = place;
-	pushOut(place, triangles);
+	pushOut(place, walls);
 	float push = glm::distance(place, wanted);
 	if (push > LONGEST_PUSH)
 		place = wanted + (place - wanted) * (LONGEST_PUSH / push);
@@ -215,6 +215,7 @@ void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt
 {
 	std::vector<Triangle> triangles;
 	octree->find(getBodyBox(position), triangles);
+	std::vector<Triangle> stillTriangles = triangles;
 	for (const Node* node : movingObjects)
 		addTriangles(*node, getBodyBox(position), triangles);
 
@@ -222,9 +223,14 @@ void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt
 	glm::vec3 way = velocity * dt;
 
 	// If there is no room for the whole way, go only up or down
-	if (goTo(position + way, position, velocity, onGround, triangles))
+	if (goTo(position + way, position, velocity, onGround, triangles, triangles))
 		return;
-	if (goTo(position + glm::vec3(0.0f, way.y, 0.0f), position, velocity, onGround, triangles))
+	glm::vec3 below = position + glm::vec3(0.0f, way.y, 0.0f);
+	if (goTo(below, position, velocity, onGround, triangles, triangles))
+		return;
+
+	// Something that moves presses the body against something still. It cannot hold the body in the air
+	if (goTo(below, position, velocity, onGround, stillTriangles, triangles))
 		return;
 
 	// No room there either, so the things around hold the body. It can still jump

@@ -36,6 +36,7 @@
     <ClCompile Include="Source\Scene\platforms.cpp" />
     <ClCompile Include="Source\Scene\resources.cpp" />
     <ClCompile Include="Source\Scene\scene.cpp" />
+    <ClCompile Include="Source\Scene\scenery.cpp" />
     <ClCompile Include="Source\Scene\terrain.cpp" />
     <ClCompile Include="Source\Scene\trails.cpp" />
     <ClCompile Include="Source\Shaders\shader.cpp" />
@@ -94,6 +95,7 @@
     <ClInclude Include="Source\Scene\platforms.hpp" />
     <ClInclude Include="Source\Scene\resources.hpp" />
     <ClInclude Include="Source\Scene\scene.hpp" />
+    <ClInclude Include="Source\Scene\scenery.hpp" />
     <ClInclude Include="Source\Scene\terrain.hpp" />
     <ClInclude Include="Source\Scene\trails.hpp" />
     <ClInclude Include="Source\Shaders\shader.hpp" />

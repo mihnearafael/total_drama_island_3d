@@ -7,6 +7,7 @@
 #include <map>
 #include <random>
 #include "Enemies/barrels.hpp"
+#include "Enemies/chef.hpp"
 #include "Enemies/traps.hpp"
 #include "Physics/physics.hpp"
 #include "Player/followCamera.hpp"
@@ -18,6 +19,7 @@
 
 int plansForEachStep = 40;
 int mistakes = 0;
+std::mt19937 pilotRandom;
 long plansTried = 0, simulatedSteps = 0;
 
 // ---------- the keyboard of the plans: while a plan is tried, the game reads these keys
@@ -44,7 +46,7 @@ struct Saved
 	Player player;
 	Camera camera;
 	double gameTime;
-	float barrelTimer, messageTime;
+	float barrelTimer, messageTime, chefWaitTime;
 	std::string messageSpeaker, messageText;
 	std::mt19937 randomNumbers;
 	glm::vec3 spotPosition, spotDirection, spotColor;
@@ -61,7 +63,8 @@ static void save(Saved& s)
 	s.nodes.clear();
 	saveNodes(player.node, s.nodes);
 	saveNodes(enemies, s.nodes);
-	saveNodes(environment->find("Platforms"), s.nodes);
+	if (currentScene == CAMP) saveNodes(environment->find("Platforms"), s.nodes);
+	s.chefWaitTime = chefWaitTime;
 	s.player = player; s.camera = camera; s.gameTime = gameTime; s.barrelTimer = barrelTimer;
 	s.messageTime = messageTime; s.messageSpeaker = messageSpeaker; s.messageText = messageText; s.randomNumbers = randomNumbers;
 	s.spotPosition = spotPosition; s.spotDirection = spotDirection; s.spotColor = spotColor;
@@ -70,6 +73,7 @@ static void save(Saved& s)
 static void restore(const Saved& s)
 {
 	for (const SavedNode& n : s.nodes) { n.node->position = n.position; n.node->rotation = n.rotation; n.node->scale = n.scale; n.node->visible = n.visible; }
+	chefWaitTime = s.chefWaitTime;
 	player = s.player; camera = s.camera; gameTime = s.gameTime; barrelTimer = s.barrelTimer;
 	messageTime = s.messageTime; messageSpeaker = s.messageSpeaker; messageText = s.messageText; randomNumbers = s.randomNumbers;
 	spotPosition = s.spotPosition; spotDirection = s.spotDirection; spotColor = s.spotColor;
@@ -126,11 +130,16 @@ static float getWayLeft(glm::vec3 p, const std::vector<glm::vec3>& points, glm::
 	return best;
 }
 
+static Guide alongPoints(const std::vector<glm::vec3>& points)
+{
+	return { [points](glm::vec3 from, glm::vec3* ahead) { return getWayLeft(from, points, ahead); }, points.back() };
+}
+
 // Which arrow key turns the camera along the way? -1 = left, 1 = right
-static int getTurn(const std::vector<glm::vec3>& points)
+static int getTurn(const Guide& guide)
 {
 	glm::vec3 ahead;
-	getWayLeft(player.node->position, points, &ahead);
+	guide.look(player.node->position, &ahead);
 	glm::vec3 way = ahead - player.node->position; way.y = 0;
 	if (glm::length(way) < 1) return 0;
 	way = glm::normalize(way);
@@ -144,17 +153,17 @@ static void tryOneStep(int turn)
 	simulatedSteps++;
 	gameTime += TRY_STEP;
 	updatePlayer((float)TRY_STEP);
-	updatePlatforms((float)TRY_STEP);
-	updateBarrels((float)TRY_STEP);
+	if (currentScene == CAMP) { updatePlatforms((float)TRY_STEP); updateBarrels((float)TRY_STEP); }
+	else updateChef((float)TRY_STEP);
 	updateTraps((float)TRY_STEP);
 	camera.rotateOy(-turn * 110.0f * (float)TRY_STEP);
 }
 
 // Plays a plan without drawing. The result is better the further it gets, and every lost heart costs as much as 40 m
-static float tryPlan(const Plan& plan, const std::vector<glm::vec3>& points, float tooBad)
+static float tryPlan(const Plan& plan, const Guide& guide, float tooBad)
 {
 	plansTried++;
-	float hearts = player.hearts + player.hasIdol, before = getWayLeft(player.node->position, points);
+	float hearts = player.hearts + player.hasIdol, before = guide.look(player.node->position, nullptr);
 	int steps = (int)std::round(PART / TRY_STEP);
 	float points_ = 0;
 	for (int i = 0; i < PARTS + 8; i++)
@@ -164,7 +173,7 @@ static float tryPlan(const Plan& plan, const std::vector<glm::vec3>& points, flo
 		for (int k = 0; k < 4; k++) plannedKeys[DIRECTION_KEYS[k]] = usesKey(a, k);
 		plannedKeys[GLFW_KEY_LEFT_SHIFT] = a.sprint;
 		if (a.jump && i < PARTS) jumpPlayer();
-		int turn = getTurn(points);
+		int turn = getTurn(guide);
 		for (int k = 0; k < steps; k++)
 		{
 			tryOneStep(turn);
@@ -178,7 +187,7 @@ static float tryPlan(const Plan& plan, const std::vector<glm::vec3>& points, flo
 		}
 	}
 	if (!player.onGround) points_ -= 5;
-	return points_ + before - getWayLeft(player.node->position, points);
+	return points_ + before - guide.look(player.node->position, nullptr);
 }
 
 static Action randomAction(std::mt19937& random)
@@ -202,7 +211,7 @@ static Plan changePlan(Plan plan, std::mt19937& random)
 	return plan;
 }
 
-static Plan findPlan(const Plan& old, const std::vector<glm::vec3>& points, std::mt19937& random)
+static Plan findPlan(const Plan& old, const Guide& guide, std::mt19937& random)
 {
 	static Saved saved;
 	save(saved);
@@ -210,9 +219,9 @@ static Plan findPlan(const Plan& old, const std::vector<glm::vec3>& points, std:
 
 	Plan straight, best = old;
 	straight.fill({ 0, true, false });
-	float bestResult = tryPlan(old, points, -1e9f);
+	float bestResult = tryPlan(old, guide, -1e9f);
 	restore(saved);
-	float result = tryPlan(straight, points, bestResult);
+	float result = tryPlan(straight, guide, bestResult);
 	restore(saved);
 	if (result > bestResult) { best = straight; bestResult = result; }
 
@@ -221,7 +230,7 @@ static Plan findPlan(const Plan& old, const std::vector<glm::vec3>& points, std:
 	for (int i = 0; i < plansForEachStep && bestResult < good; i++)
 	{
 		Plan plan = changePlan(random() % 4 == 0 ? straight : best, random);
-		result = tryPlan(plan, points, bestResult);
+		result = tryPlan(plan, guide, bestResult);
 		restore(saved);
 		if (result > bestResult) { best = plan; bestResult = result; }
 	}
@@ -241,7 +250,7 @@ static void stopRunning()
 
 bool followWay(const Way& way, float closeEnough, double timeLimit)
 {
-	static std::mt19937 random((unsigned)(gameTime * 1000));		// another player in each game
+	std::mt19937& random = pilotRandom;
 	double end = simulatedTime + timeLimit;
 	int startTask = currentTask;
 	Plan plan;
@@ -249,16 +258,16 @@ bool followWay(const Way& way, float closeEnough, double timeLimit)
 	Action last = { STAND, false, false };
 	while (simulatedTime < end && gameState == PLAYING && currentTask == startTask)
 	{
-		std::vector<glm::vec3> points = way();
-		if (glm::distance(flat(player.node->position), flat(points.back())) < closeEnough && player.onGround) { stopRunning(); return true; }
+		Guide guide = way();
+		if (glm::distance(flat(player.node->position), flat(guide.end)) < closeEnough && player.onGround) { stopRunning(); return true; }
 
-		plan = findPlan(plan, points, random);
+		plan = findPlan(plan, guide, random);
 		Action now = plan[0];
 		if ((int)(random() % 100) < mistakes) now = random() % 3 == 0 ? randomAction(random) : last;		// too late: the keys stay as they were
 		last = now;
 		for (int k = 0; k < 4; k++) press(DIRECTION_KEYS[k], usesKey(now, k));
 		press(GLFW_KEY_LEFT_SHIFT, now.sprint);
-		int turn = getTurn(points);
+		int turn = getTurn(guide);
 		press(GLFW_KEY_RIGHT, turn > 0);
 		press(GLFW_KEY_LEFT, turn < 0);
 		press(GLFW_KEY_SPACE, now.jump);
@@ -267,7 +276,7 @@ bool followWay(const Way& way, float closeEnough, double timeLimit)
 
 		// Between the high walls the way is at most 6.6 m to each side, and 9.4 m in the corners
 		glm::vec3 p = player.node->position;
-		if (currentTask != TASK_BLUE_FLAG && gameState == PLAYING && currentTask == startTask) check(getTrailDistance(flat(p)) < 9.4f, "the player jumped over a wall at " + std::to_string(p.x) + " " + std::to_string(p.z));
+		if (currentScene == CAMP && currentTask != TASK_BLUE_FLAG && gameState == PLAYING && currentTask == startTask) check(getTrailDistance(flat(p)) < 9.4f, "the player jumped over a wall at " + std::to_string(p.x) + " " + std::to_string(p.z));
 
 		for (int i = 0; i + 1 < PARTS; i++) plan[i] = plan[i + 1];
 		plan[PARTS - 1].jump = false;
@@ -286,8 +295,8 @@ static std::vector<glm::vec3> getTrailPoints(std::initializer_list<int> trails, 
 	return points;
 }
 
-Way getAlleyWay() { return [] { return getTrailPoints({ ALLEY_1, ALLEY_2, ALLEY_3 }, "Red flag"); }; }
-Way getMountainWay() { return [] { return getTrailPoints({ MOUNTAIN_1, MOUNTAIN_2, MOUNTAIN_3 }, "Golden flag"); }; }
+Way getAlleyWay() { return [] { return alongPoints(getTrailPoints({ ALLEY_1, ALLEY_2, ALLEY_3 }, "Red flag")); }; }
+Way getMountainWay() { return [] { return alongPoints(getTrailPoints({ MOUNTAIN_1, MOUNTAIN_2, MOUNTAIN_3 }, "Golden flag")); }; }
 
 Way getLagoonWay()
 {
@@ -301,7 +310,7 @@ Way getLagoonWay()
 			if (!isForCannon) points.push_back(p->position);
 		}
 		points.push_back(scene->find("Blue flag")->getWorldPosition());
-		return points;
+		return alongPoints(points);
 	};
 }
 

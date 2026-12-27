@@ -51,7 +51,7 @@ void createBarrels()
 
 		barrels[i] = enemies->addChild("Barrels");
 		for (int j = 0; j < BARREL_COUNT; j++)
-			addObject(barrels[i], "Barrel", "barrel", "camp", glm::vec3(0.0f))->visible = false;
+			addObject(barrels[i], "Barrel", "barrel", getTrailTextures(track.trail), glm::vec3(0.0f))->visible = false;
 	}
 }
 

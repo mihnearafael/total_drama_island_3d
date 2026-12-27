@@ -10,6 +10,7 @@
 #include "lights.hpp"
 #include "platforms.hpp"
 #include "scene.hpp"
+#include "scenery.hpp"
 #include "terrain.hpp"
 #include "trails.hpp"
 
@@ -70,38 +71,10 @@ static glm::vec3 getPlaceOnGround(glm::vec2 place, float height)
 	return glm::vec3(place.x, getTerrainHeight(place.x, place.y) + height, place.y);
 }
 
-// Is this place free for a tree? Not in the water, not in the camp and not so close to a wall that somebody could jump over it
-static bool isForest(float x, float z)
-{
-	glm::vec2 point(x, z);
-	return getTerrainHeight(x, z) > 1.0f && glm::distance(point, glm::vec2(0.0f, 10.0f)) > 27.0f && getTrailDistance(point) > 17.0f;
-}
-
-// Trees in a spiral around the camp. The golden angle (137.5 degrees) spreads them evenly, like the seeds of a sunflower
-static void addForest(Node* parent)
-{
-	static const char* FILES[] = { "pine", "pine", "tree", "pine", "bush" };
-
-	for (int i = 0; i < 900; i++)
-	{
-		float radius = 8.2f * std::sqrt((float)i);
-		float angle = glm::radians(137.5f * i);
-		float x = radius * std::cos(angle);
-		float z = radius * std::sin(angle);
-
-		if (isForest(x, z))
-		{
-			const char* file = FILES[i % 5];
-			float size = 1.2f + 0.2f * (i % 4);
-			addOnGround(parent, file, { "", file, "camp", x, z, 40.0f * (i % 9), size });
-		}
-	}
-}
-
 void buildCamp()
 {
 	calculateTerrain();
-	Node* ground = addObject(environment, "Ground", "terrain", "sand grass rock", glm::vec3(0.0f));
+	Node* ground = addObject(environment, "Ground", "terrain", "sand grass rock snow", glm::vec3(0.0f));
 	ground->shader = mountainShader.get();
 	ground->model->mesh = createTerrain();
 
@@ -124,7 +97,7 @@ void buildCamp()
 
 	buildTrails();
 	createPlatforms();
-	addForest(environment->addChild("Trees"));
+	buildScenery();
 
 	// The door of Chef's cabin turns around its left side. The key appears after the third flag
 	Node* cabin = buildings->find("Cabin_Chef");

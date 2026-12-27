@@ -23,6 +23,7 @@ static std::string savedText;
 
 // The last checkpoint, written like a saved game
 static std::string checkpoint;
+static bool goesToCheckpoint = false;		// a player who has lost gets full hearts
 
 // A number made from all the characters. If it is not the one in the file, somebody or something has changed the text
 static unsigned int getChecksum(const std::string& text)
@@ -171,6 +172,7 @@ void saveCheckpoint()
 void loadCheckpoint()
 {
 	startSavedGame(checkpoint);
+	goesToCheckpoint = true;
 }
 
 void loadGame()
@@ -188,7 +190,7 @@ void loadGame()
 	file.ignore();
 	std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 
-	if (text.empty() || getChecksum(text) != checksum)
+	if (!file || text.empty() || getChecksum(text) != checksum)
 	{
 		showMessage("Chris", "The saved game is damaged.");
 		return;
@@ -249,6 +251,11 @@ bool restoreGame()
 	if (file)
 	{
 		holdItem(heldItem);
+		if (goesToCheckpoint)
+		{
+			player.hearts = 3.0f;
+			player.invulnerableTime = 3.0f;		// enough time to look around
+		}
 		gameState = PLAYING;
 		showMessage("Chris", "Welcome back! The game goes on from here.");
 	}
@@ -258,5 +265,6 @@ bool restoreGame()
 		showMessage("Chris", "This saved game is from another version of the game.");
 	}
 
+	goesToCheckpoint = false;
 	return true;
 }

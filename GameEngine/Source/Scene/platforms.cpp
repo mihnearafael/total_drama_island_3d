@@ -7,6 +7,7 @@
 #include "../Player/player.hpp"
 #include "scene.hpp"
 #include "terrain.hpp"
+#include "trails.hpp"
 
 // A sinking platform goes down while somebody stands on it. A raft swims there and back
 enum PlatformType { STILL, SINKING, RAFT, POST, BRIDGE };
@@ -48,7 +49,7 @@ void createPlatforms()
 	for (const Platform& p : PLATFORMS)
 	{
 		glm::vec3 place(p.x, p.type == RAFT ? RAFT_LEVEL : PLATFORM_LEVEL, p.z);
-		Node* node = addObject(platforms, "Platform", FILES[p.type], "camp", place, 0.0f, p.type == SINKING || p.type == RAFT ? MOVING : SOLID);
+		Node* node = addObject(platforms, "Platform", FILES[p.type], getTrailTextures(LAGOON), place, 0.0f, p.type == SINKING || p.type == RAFT ? MOVING : SOLID);
 		node->scale = glm::vec3(p.size, 1.0f, p.size);
 	}
 }

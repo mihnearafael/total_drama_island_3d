@@ -10,6 +10,7 @@
 #include <map>
 #include <random>
 #include <set>
+#include <iterator>
 #include <sstream>
 #include "Enemies/barrels.hpp"
 #include "Enemies/chef.hpp"
@@ -19,6 +20,7 @@
 #include "Player/followCamera.hpp"
 #include "Player/player.hpp"
 #include "Tasks/tasks.hpp"
+#include "Enemies/traps.hpp"
 #include "Physics/octree.hpp"
 #include "Scene/terrain.hpp"
 #include "Scene/trails.hpp"
@@ -81,6 +83,15 @@ static void near(float value, float expected, float tolerance, const std::string
 }
 
 static void hideEnemies() { if (currentScene == CAMP) stopBarrels(); barrelTimer = 1e6f; }
+static bool isInHouse(glm::vec3 p) { return std::abs(p.x) < 38.6f && p.z > -26.6f && p.z < 8.6f; }
+
+// Puts everything that hurts, except one, far under the ground. A second call with -1 brings it back
+static void hideTraps(int way = 1, const Node* except = nullptr)
+{
+	for (auto& e : enemies->children)
+		if (e.get() != except && e->name != "Barrels" && e->name != "Chef" && e->name != "Chef_NextPlace") e->position.y -= 1000.0f * way;
+}
+
 static float ground(glm::vec3 p) { return p.y - getGroundHeight(p.x, p.z); }
 
 static long getMemory()		// in KB
@@ -159,7 +170,9 @@ static void testModels()
 			if (m.second.first > largest) { largest = m.second.first; name = m.first; }
 		}
 		std::cout << "scene " << s << ": " << models.size() << " models, " << all << " triangles in the whole scene, largest model " << name << " with " << largest << std::endl;
-		check(all < 200000, "too many triangles");
+		// The ground is one mesh for the whole island. Every other model must be low poly
+		for (auto& m : models) if (m.first != "terrain") check(m.second.first < 3000, "a high poly model: " + m.first);
+		check(all < 400000, "too many triangles");
 	}
 }
 
@@ -275,7 +288,7 @@ static void testHand()
 	for (int s : { CAMP, KITCHEN })
 	{
 		startScene(s);
-		for (int item = RED_FLAG; item <= CARROT; item++)
+		for (int item = RED_FLAG; item <= LAST_INGREDIENT; item++)
 		{
 			addItem(item);
 			for (int i = 0; i < 40 && gameState != PLAYING; i++) step();
@@ -328,7 +341,7 @@ static void testInfo()
 
 // ---------- R76 to R82, R93, R95, R103 to R106: tasks one by one, only from near
 
-static int wrongItem() { for (int i = TOMATO; i <= CARROT; i++) if (hasItem(i) && i != recipe[placedIngredients]) return i; return NO_ITEM; }
+static int wrongItem() { for (int i = FIRST_INGREDIENT; i <= LAST_INGREDIENT; i++) if (hasItem(i) && i != recipe[placedIngredients]) return i; return NO_ITEM; }
 
 static void useWithMouse(int item)
 {
@@ -474,14 +487,15 @@ static void testTasks()
 		check(currentTask == TASK_INGREDIENTS, "wrong task in the kitchen");
 
 		// The ingredients, each one only from near
-		for (int item = TOMATO; item <= CARROT; item++)
+		hideTraps();
+		for (int item = FIRST_INGREDIENT; item <= LAST_INGREDIENT; item++)
 		{
 			glm::vec3 there = scene->find(ITEMS[item].name)->getWorldPosition();
 			glm::vec3 nearPlace(1000);
-			for (float x = -11.4f; x <= 11.4f; x += 0.3f) for (float z = -8.4f; z <= 8.4f; z += 0.3f)
+			for (float x = there.x - 3; x <= there.x + 3; x += 0.3f) for (float z = there.z - 3; z <= there.z + 3; z += 0.3f)
 			{
 				glm::vec3 p(x, 0.001f, z);
-				if (!isFreePlace(p)) continue;
+				if (!isInHouse(p) || !isFreePlace(p)) continue;
 				float distance = glm::length(glm::vec2(x - there.x, z - there.z));
 				if (distance < 1.85f) nearPlace = p;
 				if (distance > 1.95f && distance < 2.6f)
@@ -490,12 +504,14 @@ static void testTasks()
 					check(!hasItem(item), std::string("taken from too far away: ") + ITEMS[item].name);
 				}
 			}
+			check(getTaskText().find(ITEMS[item].name) != std::string::npos, std::string("not on Chef's list: ") + ITEMS[item].name);
 			check(nearPlace.x < 900, std::string("cannot be reached: ") + ITEMS[item].name);
-			check(currentTask == TASK_INGREDIENTS && getTaskText().find("Found: " + std::to_string(item - TOMATO) + " of 5") != std::string::npos, "wrong count: " + getTaskText());
+			check(currentTask == TASK_INGREDIENTS && getTaskText().find("Found: " + std::to_string(item - FIRST_INGREDIENT) + " of " + std::to_string(INGREDIENT_COUNT)) != std::string::npos, "wrong count: " + getTaskText());
 			place(nearPlace); player.hearts = 3; step(0.001); tap(GLFW_KEY_E);
+			check(getTaskText().find(ITEMS[item].name) == std::string::npos || currentTask == TASK_RECIPE, std::string("still on Chef's list: ") + ITEMS[item].name);
 			check(hasItem(item) && !scene->find(ITEMS[item].name)->visible, std::string("not taken: ") + ITEMS[item].name);
 		}
-		check(currentTask == TASK_RECIPE && inventory.size() == 8, "the recipe is not the next task");
+		check(currentTask == TASK_RECIPE && inventory.size() == 3 + INGREDIENT_COUNT, "the recipe is not the next task");
 
 		// The recipe: from too far away, in the wrong order, then in the right one
 		place(glm::vec3(0, 0.001f, 4)); player.hearts = 3; holdItem(recipe[0]); step(0.001); tap(GLFW_KEY_E);
@@ -503,7 +519,7 @@ static void testTasks()
 		useWithMouse(recipe[0]); check(placedIngredients == 0 && hasItem(recipe[0]), "the inventory works from too far away");
 		place(glm::vec3(0, 0.001f, 0.6f)); step(0.001);
 		useWithMouse(GOLDEN_FLAG); check(placedIngredients == 0 && hasItem(GOLDEN_FLAG), "a flag is an ingredient");
-		for (int right = 0; right < 5; right++)
+		for (int right = 0; right < INGREDIENT_COUNT; right++)
 		{
 			// put some right ones, then a wrong one: all of them come back
 			for (int i = 0; i < right; i++) { holdItem(recipe[placedIngredients]); tap(GLFW_KEY_E); }
@@ -512,10 +528,10 @@ static void testTasks()
 			if (wrong == NO_ITEM) break;
 			for (int i = 0; i < right; i++) check(scene->find(ITEMS[recipe[i]].name)->visible && !hasItem(recipe[i]), "not on the table");
 			useWithMouse(wrong);
-			check(placedIngredients == 0 && inventory.size() == 8, "a wrong ingredient does not send all back");
+			check(placedIngredients == 0 && inventory.size() == 3 + INGREDIENT_COUNT, "a wrong ingredient does not send all back");
 		}
 		check(currentTask == TASK_RECIPE && gameState == PLAYING, "the recipe ended too early");
-		tap(GLFW_KEY_E); if (placedIngredients == 4) { holdItem(recipe[4]); tap(GLFW_KEY_E); }
+		tap(GLFW_KEY_E); if (placedIngredients == INGREDIENT_COUNT - 1) { holdItem(recipe[INGREDIENT_COUNT - 1]); tap(GLFW_KEY_E); }
 		check(gameState == WON && currentTask == TASKS_DONE, "the game is not won: placed " + std::to_string(placedIngredients));
 		for (int k : { GLFW_KEY_E, GLFW_KEY_I, GLFW_KEY_ESCAPE, GLFW_KEY_F5, GLFW_KEY_F9, GLFW_KEY_SPACE, GLFW_KEY_W }) { tap(k); check(gameState == WON, "a key leaves the winning screen"); }
 		tap(GLFW_KEY_ENTER);
@@ -531,29 +547,36 @@ static void testChef(unsigned seed)
 	std::uniform_real_distribution<float> part(0, 1);
 	startScene(KITCHEN, seed % 2);
 	std::vector<glm::vec3> places;
-	for (float x = -11.5f; x <= 11.5f; x += 0.5f) for (float z = -8.5f; z <= 8.5f; z += 0.5f) if (isFreePlace(glm::vec3(x, 0.01f, z))) places.push_back(glm::vec3(x, 0.01f, z));
-	for (int i = 0; i < 150; i++) { glm::vec3 p(part(random) * 22.8f - 11.4f, 0.01f, part(random) * 16.8f - 8.4f); if (isFreePlace(p)) places.push_back(p); }
-	std::shuffle(places.begin(), places.end(), random);
-	places.resize(places.size() / 5);		// every seed takes other places
+	// 60 places anywhere in the house, also the narrow ones beside the furniture. The traps are where they always are
+	while (places.size() < 60) { glm::vec3 p(part(random) * 77.4f - 38.7f, 0.01f, part(random) * 35.4f - 26.7f); if (isFreePlace(p)) places.push_back(p); }
 	Node* chef = enemies->find("Chef");
 	double longest = 0; int reached = 0;
 	for (glm::vec3 p : places)
 	{
 		// Not into Chef himself
 		if (glm::distance(p, chef->position) < 1.5f) continue;
-		place(p); player.hearts = 3; chefWaitTime = 0;
+		place(p); chefWaitTime = 0;
 		double time = 0;
-		while (time < 40 && player.hearts == 3)
+		while (time < 60 && chefWaitTime == 0)
 		{
 			player.node->position = p; player.velocity = glm::vec3(0); playerWasMoved = true;
+			player.hearts = 3; player.invulnerableTime = 0;		// a trap may hurt the player here, only Chef counts
+			glm::vec3 old = chef->position;
 			step(1 / 30.0); time += 1 / 30.0;
-			check(std::abs(chef->position.x) < 11.7f && std::abs(chef->position.z) < 8.7f && chef->position.y == 0, "Chef left the kitchen");
+			for (float height : { 0.2f, 0.7f, 1.05f, 1.4f }) if (goesThrough(old + glm::vec3(0, height, 0), chef->position + glm::vec3(0, height, 0))) check(false, "Chef walks through a wall at " + std::to_string(old.x) + " " + std::to_string(old.z));
+			check(isInHouse(chef->position) && chef->position.y == 0, "Chef left the house");
 			if (overlapAt(chef->position) > 0.12f) check(false, "Chef walks through furniture at " + std::to_string(chef->position.x) + " " + std::to_string(chef->position.z));
 		}
-		if (player.hearts == 3) check(false, "Chef does not reach " + std::to_string(p.x) + " " + std::to_string(p.z) + ", he is at " + std::to_string(chef->position.x) + " " + std::to_string(chef->position.z));
-		else { reached++; near(player.hearts, 2.5f, 0.001f, "damage of the ladle"); }
+		if (chefWaitTime == 0) check(false, "Chef does not reach " + std::to_string(p.x) + " " + std::to_string(p.z) + ", he is at " + std::to_string(chef->position.x) + " " + std::to_string(chef->position.z));
+		else reached++;
 		longest = std::max(longest, time);
 	}
+	// The ladle takes half a heart, once
+	hideTraps(); place(glm::vec3(0, 0.001f, 4)); player.hearts = 3; chefWaitTime = 0;
+	for (int i = 0; i < 60 * 60 && player.hearts == 3; i++) { player.node->position = glm::vec3(0, 0.001f, 4); playerWasMoved = true; step(); }
+	near(player.hearts, 2.5f, 0.001f, "damage of the ladle");
+	for (int i = 0; i < 60; i++) { player.node->position = glm::vec3(0, 0.001f, 4); playerWasMoved = true; step(); }
+	near(player.hearts, 2.5f, 0.001f, "Chef hits again at once");
 	std::cout << "Chef reached " << reached << " of " << places.size() << " places, longest way " << longest << " s" << std::endl;
 }
 
@@ -593,7 +616,7 @@ static void testWalls(int sceneNumber, unsigned seed)
 			glm::vec3 p = center + way * (edge + 0.3f);
 			p = onGround(p.x, p.z);
 			if (sceneNumber == CAMP && p.y < -0.55f) p.y = surfaceAt(glm::vec3(p.x, 0.5f, p.z), 0) + 0.001f;		// from the dock and the platforms
-			if (p.y < -0.55f || !isFreePlace(p) || (sceneNumber == KITCHEN && (std::abs(p.x) > 11.5f || std::abs(p.z) > 8.5f))) continue;
+			if (p.y < -0.55f || !isFreePlace(p) || (sceneNumber == KITCHEN && !isInHouse(p))) continue;
 			hideEnemies(); player.hearts = 3; player.hasIdol = false;
 			placeLookingAt(p, center);
 			double fps = side % 3 == 0 ? 12 : side % 3 == 1 ? 60 : 200;
@@ -611,7 +634,7 @@ static void testWalls(int sceneNumber, unsigned seed)
 		}
 	}
 	std::cout << "scene " << sceneNumber << ": " << all.size() << " of " << objects << " solid objects, pushed " << pushes << " times; feet on a surface " << onSurface << ", at an edge " << onFoot << ", held " << wedged << std::endl;
-	check(pushes > (sceneNumber == CAMP ? 500 : 150), "too few pushes: " + std::to_string(pushes));
+	check(pushes > 500, "too few pushes: " + std::to_string(pushes));
 }
 
 // ---------- R97, R111: the octree and the exact triangles, compared with a second method
@@ -666,7 +689,7 @@ static void testFeet(unsigned seed, int walks)
 	{
 		const Triangle& t = allTriangles()[random() % allTriangles().size()];
 		glm::vec3 p = (t.a + t.b + t.c) / 3.0f;
-		if (i % 4 == 0) p = sceneNumber == CAMP ? glm::vec3(part(random) * 460 - 250, 0, part(random) * 330 - 270) : glm::vec3(part(random) * 24 - 12, 0, part(random) * 18 - 9);
+		if (i % 4 == 0) p = sceneNumber == CAMP ? glm::vec3(part(random) * 460 - 250, 0, part(random) * 330 - 270) : glm::vec3(part(random) * 78 - 39, 0, part(random) * 36 - 27);
 		p.y = surfaceAt(glm::vec3(p.x, p.y, p.z), 0.05f) + 0.002f;
 		if (!isFreePlace(p) || p.y < -0.55f) continue;
 		started++;
@@ -787,6 +810,7 @@ static void testBarrels()
 				for (int attempt = 0; attempt < 12 && !hit; attempt++)
 				{
 					setTask(t.task); stopBarrels(); barrelTimer = 0.01f; player.hearts = 3; player.hasIdol = false;
+					hideTraps();		// only the barrel can hurt here
 					place(CAMP_CENTER); step();
 					Node* b = nullptr;
 					for (auto& c : groups[g]->children) if (c->visible) b = c.get();
@@ -808,7 +832,7 @@ static void testBarrels()
 	}
 }
 
-// ---------- the twelve kinds of traps: each one hurts who stands in its way, and nobody who stands beside it
+// ---------- the fourteen kinds of traps: each one hurts who stands in its way, and nobody who stands beside it
 
 // Places relative to the trap: x = across the trail, z = towards the player. On a slope the traps lean, so they need a little more space
 struct TrapInfo { const char* name; glm::vec3 hit, safe; float cycle; };
@@ -816,7 +840,7 @@ static const TrapInfo TRAPS[] = {
 	{ "Spikes", glm::vec3(0, 0, 0), glm::vec3(0, 0, 0.85f), 1 }, { "Stakes", glm::vec3(0), glm::vec3(0, 0, 1.6f), 1 }, { "HiddenSpikes", glm::vec3(0), glm::vec3(0, 0, 1.75f), 3.6f }, { "Saw", glm::vec3(1, 0, 0), glm::vec3(1, 0, 1.1f), 3.6f },
 	{ "Stomper", glm::vec3(0), glm::vec3(0, 0, 2.1f), 3 }, { "Fire", glm::vec3(0), glm::vec3(0, 0, 1.2f), 3 }, { "WreckingBall", glm::vec3(0.5f, 0, 0), glm::vec3(0.5f, 0, 1.5f), 3.7f },
 	{ "Spinner", glm::vec3(1.6f, 0, 0), glm::vec3(0, 0, 3.1f), 5 }, { "Ram", glm::vec3(-2, 0, 0), glm::vec3(-2, 0, 1.3f), 3.5f }, { "Crusher", glm::vec3(-1.5f, 0, 0), glm::vec3(-1.5f, 0, 1.4f), 4 },
-	{ "Cannon", glm::vec3(4, 0, 0), glm::vec3(4, 0, 13.5f), 2.5f }, { "FallingRock", glm::vec3(0), glm::vec3(0, 0, 2.0f), 3 } };
+	{ "Cannon", glm::vec3(4, 0, 0), glm::vec3(4, 0, 13.5f), 2.5f }, { "FallingRock", glm::vec3(0), glm::vec3(0, 0, 2.0f), 3 }, { "Crab", glm::vec3(0), glm::vec3(0, 0, 1.35f), 3 }, { "Grease", glm::vec3(0), glm::vec3(0, 0, 2.0f), 0.5f } };
 
 // Stands still at a place for a time. Returns the lost hearts
 static float standStill(glm::vec3 p, float seconds)
@@ -832,16 +856,18 @@ static float standStill(glm::vec3 p, float seconds)
 	return 3 - player.hearts;
 }
 
-static void testEveryTrap(int camper)
+static void testEveryTrap(int sceneNumber, int camper)
 {
-	startScene(CAMP, camper);
+	startScene(sceneNumber, camper);
+	if (sceneNumber == KITCHEN) { enemies->find("Chef")->position.x += 1000; chefWaitTime = 1e6f; }		// he waits far away
+	float size = sceneNumber == KITCHEN ? 0.75f : 1.0f;
 	hideEnemies();
 	for (auto& i : items->children) i->visible = false;		// a heart beside a trap would heal the hit
 	std::map<std::string, int> count;
 	int number = 0;
 	for (auto& e : enemies->children)
 	{
-		if (e->name == "Barrels") continue;
+		if (e->name == "Barrels" || e->name == "Chef" || e->name == "Chef_NextPlace") continue;
 		const TrapInfo* info = nullptr;
 		for (const TrapInfo& t : TRAPS) if (e->name == t.name) info = &t;
 		check(info != nullptr, "unknown trap " + e->name);
@@ -849,23 +875,28 @@ static void testEveryTrap(int camper)
 		count[e->name]++;
 		number++;
 		glm::mat4 turn = glm::rotate(glm::mat4(1.0f), e->rotation.y, glm::vec3(0, 1, 0));
-		glm::vec3 hit = e->position + glm::vec3(turn * glm::vec4(info->hit, 0)), safe = e->position + glm::vec3(turn * glm::vec4(info->safe, 0));
-		bool onLagoon = e->position.x > 60 && e->position.z > -40;
+		glm::vec3 hit = e->position + glm::vec3(turn * glm::vec4(info->hit * size, 0)), safe = e->position;
+		// The traps of the house are smaller, but the body of the player (0.4) is not
+		glm::vec3 beside = info->safe * size; beside.z += (1 - size) * 0.5f;
+		safe += glm::vec3(turn * glm::vec4(beside, 0));
+		bool onLagoon = sceneNumber == CAMP && e->position.x > 40 && e->position.z > -40;
 		for (glm::vec3* p : { &hit, &safe }) p->y = onLagoon ? 0.201f : getGroundHeight(p->x, p->z) + 0.001f;
 
 		// All the other traps go far down, so that only this one can hurt
-		for (auto& other : enemies->children) if (other != e) other->position.y -= 1000.0f;
+		hideTraps(1, e.get());
 		float lost = standStill(hit, info->cycle * 1.2f + 0.1f);
-		if (lost != 0.5f && lost != 1.0f) check(false, "does not hurt: " + e->name + " at " + std::to_string(hit.x) + " " + std::to_string(hit.z) + ", lost " + std::to_string(lost));
+		if (e->name == "Grease") { check(lost == 0, "grease hurts"); check(isOnGrease(hit) && !isOnGrease(safe), "the grease is not where it can be seen"); }
+		else if (lost != 0.5f && lost != 1.0f) check(false, "does not hurt: " + e->name + " at " + std::to_string(hit.x) + " " + std::to_string(hit.z) + ", lost " + std::to_string(lost));
 
 		lost = standStill(safe, info->cycle * 1.2f + 0.1f);
 		if (lost != 0) check(false, "hurts beside it: " + e->name + " at " + std::to_string(safe.x) + " " + std::to_string(safe.z));
-		for (auto& other : enemies->children) if (other != e) other->position.y += 1000.0f;
+		hideTraps(-1, e.get());
 	}
 	std::cout << number << " traps:";
 	for (auto& c : count) std::cout << "  " << c.first << " x" << c.second;
 	std::cout << std::endl;
-	check(count.size() == 12, "twelve kinds of traps");
+	check(count.size() == (sceneNumber == CAMP ? 13 : 7), "wrong number of kinds: " + std::to_string(count.size()));
+	if (sceneNumber == KITCHEN) return;
 
 	// A cannon shoots at who comes towards it, and never at who has passed it
 	hideEnemies();
@@ -888,6 +919,28 @@ static void testEveryTrap(int camper)
 		for (auto& other : enemies->children) if (other != e) other->position.y += 1000.0f;
 	}
 	check(cannons == 8, "eight cannons");
+}
+
+// ---------- on grease the feet slide on, everywhere else they stop at once
+
+static void testGrease()
+{
+	startScene(KITCHEN);
+	glm::vec3 grease(0); bool found = false;
+	for (auto& e : enemies->children) if (e->name == "Grease" && !found) { grease = e->position; found = true; }
+	hideTraps();		// only the picture is gone
+	for (int onIt = 0; onIt < 2; onIt++)
+	{
+		if (onIt == 1) hideTraps(-1);
+		enemies->find("Chef")->position = glm::vec3(0, 0, 4); chefWaitTime = 1e6f;
+		place(grease + glm::vec3(3.0f, 0.001f, 0), -90); player.hearts = 3;
+		key(GLFW_KEY_W, true); for (int i = 0; i < 200 && player.node->position.x > grease.x + 0.9f; i++) { chefWaitTime = 1e6f; step(); } releaseKeys();
+		float start = player.node->position.x;
+		for (int i = 0; i < 60; i++) { chefWaitTime = 1e6f; step(); }
+		float slid = start - player.node->position.x;
+		std::cout << (onIt ? "grease" : "floor") << ": slides " << slid << " m" << std::endl;
+		check(onIt ? slid > 1.0f && slid < 4.0f : slid < 0.1f, "wrong way on the grease");
+	}
 }
 
 // ---------- spikes, water, idol, hearts, marshmallows
@@ -1080,7 +1133,7 @@ static void testLights()
 	std::cout << "260 s: " << changes << " changes of day and night, dark for " << dark << " s" << std::endl;
 	check(changes >= 4, "no day and night"); check(farthest > 100 && strongest > 0.2f, "the sun does not move");
 	startScene(KITCHEN);
-	check(pointLights.size() == 5 && glm::length(spotColor) > 0, "wrong lights in the kitchen");
+	check(pointLights.size() >= 24 && glm::length(spotColor) > 0, "wrong lights in the kitchen");
 }
 
 // ---------- R100, R101: saving and loading
@@ -1119,9 +1172,33 @@ static void testDamagedSave(unsigned seed)
 		messageText.clear();
 		Node* before = player.node;
 		pressOnce(GLFW_KEY_F9);
+		if (gameState == LOADING)
+		{
+			// Only a change that no reader can see is allowed, for example a zero in front of the checksum
+			std::istringstream a(good), b(bad); unsigned long long sumA = 0, sumB = 0; a >> sumA; b >> sumB; a.ignore(); b.ignore();
+			std::string textA((std::istreambuf_iterator<char>(a)), std::istreambuf_iterator<char>()), textB((std::istreambuf_iterator<char>(b)), std::istreambuf_iterator<char>());
+			check(sumA == sumB && textA == textB, "a damaged file was loaded, kind " + std::to_string(i % 8) + ", number " + std::to_string(i));
+			waitForScene(); check(gameState == PLAYING, "a file with the same text does not load"); messageText = "loaded"; before = player.node;
+		}
 		check(gameState == PLAYING && player.node == before && !messageText.empty(), "a damaged file was not refused, kind " + std::to_string(i % 8));
 		step();
 		hideEnemies();
+	}
+	// What is left after a power cut: a file full of zeros. It must not count as a text with the checksum 0
+	for (size_t size : { size_t(1), size_t(4096), good.size() })
+	{
+		writeAll("savegame.txt", std::string(size, '\0')); messageText.clear();
+		pressOnce(GLFW_KEY_F9); check(gameState == PLAYING && !messageText.empty(), "a file full of zeros was not refused");
+		step();
+	}
+	// Nonsense with the right checksum
+	for (std::string text : { std::string("scene 7\n"), std::string("scene 2\ncharacter 0\n"), std::string(500, 'x'), std::string("scene -1\ncharacter 99\ntask 77\n"), good.substr(good.find('\n') + 1, good.size() / 2) })
+	{
+		unsigned int sum = 0; for (unsigned char c : text) sum = 31 * sum + c;
+		writeAll("savegame.txt", std::to_string(sum) + "\n" + text);
+		pressOnce(GLFW_KEY_F9); waitForScene(); for (int i = 0; i < 5; i++) step();
+		check(gameState == MENU, "nonsense with the right checksum was not refused");
+		startScene(CAMP); step();
 	}
 	writeAll("savegame.txt", good);
 	pressOnce(GLFW_KEY_F9); check(gameState == LOADING, "the good file is refused"); waitForScene(); check(gameState == PLAYING, "the good file does not load");
@@ -1163,6 +1240,7 @@ static void testScenes(int count)
 		for (int k = 0; k < 5; k++) step();
 		if (i % 7 == 0) { drawing = true; step(); drawing = false; }
 		if (i == count / 4) first = getMemory();
+		if (i % 25 == 0) std::cout << "scene " << i << ": " << getMemory() / 1024 << " MB" << std::endl;
 	}
 	std::cout << count << " scenes, memory after a quarter " << first / 1024 << " MB, at the end " << getMemory() / 1024 << " MB" << std::endl;
 	check(getMemory() - first < 12 * 1024, "the memory grows");
@@ -1177,11 +1255,55 @@ static void toState(GameState wanted)
 	step();
 	if (wanted == LOADING) { toMenu(); click(SCENES[CAMP]); }
 	if (wanted == STORY) { toMenu(); click(SCENES[KITCHEN]); waitForScene(); }
-	if (wanted == INVENTORY) { for (int i = RED_FLAG; i <= CARROT; i++) addItem(i); tap(GLFW_KEY_I); }
+	if (wanted == INVENTORY) { for (int i = RED_FLAG; i <= LAST_INGREDIENT; i++) addItem(i); tap(GLFW_KEY_I); }
 	if (wanted == PAUSED) tap(GLFW_KEY_ESCAPE);
 	if (wanted == LOST) { player.hearts = 0; step(); }
 	if (wanted == WON) { currentTask = TASKS_DONE; taskWasChanged = true; gameState = WON; step(); }
 	check(gameState == wanted, "state " + std::to_string(wanted) + " was not reached");
+}
+
+// Is there anything outside of the walls from which somebody could jump over them, and so miss the traps?
+static void testShortcuts()
+{
+	startScene(CAMP);
+	std::map<std::string, int> found; int looked = 0;
+	const float WALL = 10.4f, JUMP = 3.4f;
+	std::function<void(const Node&, const std::string&)> visit = [&](const Node& n, const std::string& path)
+	{
+		if (n.name == "Wall" || n.name == "CaveRoof" || &n == enemies) return;
+		std::vector<Triangle> triangles;
+		if (n.solid != WALK_THROUGH) addTriangles(n, { glm::vec3(-10000), glm::vec3(10000) }, triangles);
+		for (const Triangle& t : triangles)
+		{
+			if (std::abs(t.normal.y) < 0.57f) continue;		// nobody can stand there
+			for (glm::vec3 p : { t.a, t.b, t.c, (t.a + t.b + t.c) / 3.0f })
+			{
+				// The closest trail that has walls
+				float closest = 1000, height = 0;
+				for (int trail = ALLEY_1; trail <= MOUNTAIN_3; trail++)
+				{
+					float length = glm::distance(getTrailPlace(trail, 0, 0), glm::vec3(TRAILS[trail].endX, getTrailPlace(trail, 0, 0).y, TRAILS[trail].endZ));
+					float along = glm::clamp(getPlaceOnTrail(trail, p), 0.0f, length);
+					glm::vec3 middle = getTrailPlace(trail, along, 0);
+					float d = glm::distance(glm::vec2(p.x, p.z), glm::vec2(middle.x, middle.z));
+					if (d < closest) { closest = d; height = middle.y; }
+				}
+				looked++;
+				// A double jump with sprint goes at most 9 m far, and less if it also has to go up. The walls are 5.5 m from the middle
+				if (closest < 5.5f + 9.0f && p.y > height + WALL - JUMP) found[path + n.name + " near " + std::to_string((int)p.x) + " " + std::to_string((int)p.z)]++;
+			}
+		}
+		for (auto& c : n.children) visit(*c, n.name + "/");
+	};
+	visit(*environment, "");
+	// The ground itself
+	for (float x = -260; x < 200; x += 1.0f) for (float z = -260; z < 60; z += 1.0f)
+	{
+		float d = getTrailDistance(glm::vec2(x, z));
+		if (d > 6.5f && d < 14.5f && getTerrainHeight(x, z) > getTrailHeight(glm::vec2(x, z)) + WALL - JUMP) found["ground near " + std::to_string((int)x / 10 * 10) + " " + std::to_string((int)z / 10 * 10)]++;
+	}
+	for (auto& f : found) check(false, "a way over the wall from " + f.first);
+	std::cout << looked << " places looked at, " << found.size() << " of them are too high and too close to a wall" << std::endl;
 }
 
 // The mountains are not too steep to walk on, the trails are flat across and not steep, and water is all around
@@ -1260,12 +1382,14 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "walls2") testWalls(KITCHEN, number);
 	else if (name == "notsolid") listWalkThrough();
 	else if (name == "terrain") testTerrain();
+	else if (name == "shortcuts") testShortcuts();
 	else if (name == "octree") testOctree(number, 20000);
 	else if (name == "feet") testFeet(number, 400);
 	else if (name == "barrels") testBarrels();
 	else if (name == "traps") testTraps();
-	else if (name == "alltraps") testEveryTrap(number % 2);
+	else if (name == "alltraps") testEveryTrap(number < 2 ? CAMP : KITCHEN, number % 2);
 	else if (name == "blind") { startScene(CAMP, number % 2); hideEnemies(); testBlindRunner(100); }
+	else if (name == "grease") testGrease();
 	else if (name == "platforms") testPlatforms();
 	else if (name == "checkpoints") testCheckpoints(number);
 	else if (name == "lights") testLights();

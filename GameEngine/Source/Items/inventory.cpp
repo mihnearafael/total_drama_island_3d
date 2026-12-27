@@ -16,7 +16,12 @@ const Item ITEMS[] =
 	{ "Cheese", "cheese", "kitchen", 0.6f, "Cheese with holes. Something has already tasted it. Use it at the big table." },
 	{ "Fish", "fish", "kitchen", 0.9f, "Caught in the lagoon this morning. Or last week. Use it at the big table." },
 	{ "Egg", "egg", "kitchen", 0.45f, "A fresh egg. Do not drop it. Use it at the big table." },
-	{ "Carrot", "carrot", "kitchen", 0.8f, "The only healthy thing in this kitchen. Use it at the big table." },
+	{ "Carrot", "carrot", "kitchen", 0.8f, "The only healthy thing in this house. Use it at the big table." },
+	{ "Bread", "bread", "kitchen", 0.75f, "Baked last summer. You could build a cabin with it. Use it at the big table." },
+	{ "Mushroom", "mushroom", "kitchen", 0.6f, "Red with white dots. Chef says that it is safe. Probably. Use it at the big table." },
+	{ "Pumpkin", "pumpkin", "kitchen", 0.65f, "Heavier than it looks. Use it at the big table." },
+	{ "Milk", "milk", "kitchen", 0.7f, "Ice cold, straight from the freezer. Use it at the big table." },
+	{ "Chili", "chili", "kitchen", 0.85f, "Hotter than the boiler room. Use it at the big table." }
 };
 
 std::vector<int> inventory;

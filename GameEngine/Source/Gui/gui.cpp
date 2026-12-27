@@ -179,10 +179,11 @@ static void drawStory()
 	else
 	{
 		showTitle("Chef Hatchet", 34.0f);
-		ImGui::TextWrapped("Welcome to MY kitchen, maggot!\n\n"
-			"Nobody leaves before the final dish is ready. I need a tomato, a piece of cheese, a fish, an egg and a carrot. "
-			"They are somewhere in this kitchen. Find them!\n\n"
-			"When you have all five, put them on the big table, exactly in the order of my recipe.\n\n"
+		ImGui::TextWrapped("Welcome to MY house, maggot! Yes, it is bigger on the inside.\n\n"
+			"Nobody leaves before the final dish is ready. My list has ten ingredients, and they are all over the place: "
+			"in the kitchen, the mess hall, the pantry, the freezer, the boiler room and the butchery. "
+			"My tools work without me, so watch your head. And your feet.\n\n"
+			"When you have all ten, put them on the big table in the kitchen, exactly in the order of my recipe.\n\n"
 			"And I will be right behind you. The whole time.");
 	}
 
@@ -335,15 +336,15 @@ static void drawInventory(std::vector<ItemView>& views)
 
 	beginWindow("Inventory", 1.0f, 1.0f, 850.0f);		// beside the task, because it shows the recipe
 	showTitle("Inventory", 34.0f);
-	float slot = 112.0f * getScale();
+	float slot = 92.0f * getScale();
 
-	ImGui::BeginChild("Items", ImVec2(4.4f * slot, 3.9f * slot));
+	ImGui::BeginChild("Items", ImVec2(5.4f * slot, 4.7f * slot));
 	if (inventory.empty())
 		ImGui::TextWrapped("Empty. The things you find on the island will be here.");
 	for (size_t i = 0; i < inventory.size(); i++)
 	{
 		int item = inventory[i];
-		if (i % 4 != 0)
+		if (i % 5 != 0)
 			ImGui::SameLine();
 		ImGui::PushStyleColor(ImGuiCol_Button, item == chosen ? ImVec4(0.55f, 0.38f, 0.16f, 1.0f) : ImVec4(0.30f, 0.19f, 0.12f, 1.0f));
 		if (ImGui::Button((std::string("##") + ITEMS[item].name).c_str(), ImVec2(slot, slot)))
@@ -354,18 +355,18 @@ static void drawInventory(std::vector<ItemView>& views)
 	ImGui::EndChild();
 	ImGui::SameLine();
 
-	ImGui::BeginChild("Chosen", ImVec2(0.0f, 3.9f * slot));
+	ImGui::BeginChild("Chosen", ImVec2(0.0f, 4.7f * slot));
 	if (chosen != NO_ITEM)
 	{
-		ImGui::Dummy(ImVec2(2.0f * slot, 2.0f * slot));
+		ImGui::Dummy(ImVec2(2.4f * slot, 2.4f * slot));
 		addItemView(views, chosen);
 		showTitle(ITEMS[chosen].name, 26.0f);
 		ImGui::TextWrapped("%s", ITEMS[chosen].description);
 
-		if (ImGui::Button(heldItem == chosen ? "Put away" : "Hold", ImVec2(1.5f * slot, 0.0f)))
+		if (ImGui::Button(heldItem == chosen ? "Put away" : "Hold", ImVec2(1.8f * slot, 0.0f)))
 			holdItem(heldItem == chosen ? NO_ITEM : chosen);
 		ImGui::SameLine();
-		if (ImGui::Button("Use", ImVec2(1.2f * slot, 0.0f)))
+		if (ImGui::Button("Use", ImVec2(1.4f * slot, 0.0f)))
 		{
 			gameState = PLAYING;		// first, because the last ingredient changes the state again
 			useItem(chosen);

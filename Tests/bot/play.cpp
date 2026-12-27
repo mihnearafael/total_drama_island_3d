@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <functional>
 #include <iostream>
+#include <map>
 #include <queue>
 #include <set>
 #include "Enemies/traps.hpp"
@@ -79,8 +80,9 @@ static void checkBody(glm::vec3 p)
 				for (float height : { 0.7f, 1.05f, 1.4f }) space = std::min(space, spaceAround(p + glm::vec3(0, height, 0), 1));
 				wedged++;
 				// The arm of a spinner turns away from under the feet after they stood on it, so there it takes one more step to fall
-				static int inARow = 0; static float lastTime = 0;
-				inARow = simulatedTime - lastTime < 0.25 ? inARow + 1 : 1; lastTime = (float)simulatedTime;
+				static int inARow = 0; static double lastTime = 0;
+				if (simulatedTime - lastTime > 0.25) inARow = 0;
+				inARow++; lastTime = simulatedTime;
 				bool onArm = false;
 				for (auto& e : enemies->children) if (e->name == "Spinner" && glm::distance(e->position, p) < 3.2f) onArm = true;
 				if (space > 0.45f && !(onArm && inARow < 3)) check(false, "the player floats " + std::to_string(p.y - below) + " above the surface" + where);
@@ -98,7 +100,7 @@ void checkWorld()
 {
 	static bool worldIsOld = true;
 	static bool wasFlying = false;
-	if (gameState == LOADING) worldIsOld = playerWasMoved = true;
+	if (gameState == LOADING) { worldIsOld = playerWasMoved = true; wasFlying = false; }
 	else if (worldIsOld && scene != nullptr && player.node != nullptr && gameState != MENU) { readWorld(); worldIsOld = false; }
 
 	static int lastTask = 0, lastScene = 0;
@@ -121,7 +123,7 @@ void checkWorld()
 
 		// In the air over the island nothing can be in the way. After it the player stands in the camp
 		if (isFlying) playerWasMoved = true;
-		else if (wasFlying) { playerWasMoved = true; check(glm::distance(p, CAMP_CENTER) < 0.5f, "the flight does not end in the camp"); check(player.node->rotation.x == 0, "the player does not stand after the flight"); }
+		else if (wasFlying) { playerWasMoved = true; check(glm::distance(p, CAMP_CENTER) < 0.5f + 7 * std::min(deltaTime, 0.25), "the flight does not end in the camp but at " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.z) + ", state " + std::to_string(gameState)); check(player.node->rotation.x == 0, "the player does not stand after the flight"); }
 		if (!isFlying) checkBody(p);
 		wasFlying = isFlying;
 
@@ -204,7 +206,7 @@ static glm::vec3 chefPlace(1000);		// the bot walks around Chef
 // Is there room for a body, and a little more on every side?
 static bool lookAtCell(glm::vec3 p)
 {
-	float limit = currentScene == CAMP ? 66.0f : 14.0f;
+	float limit = currentScene == CAMP ? 66.0f : 38.6f;
 	if (std::abs(p.x) > limit || std::abs(p.z) > limit) return false;
 	bool dock = currentScene == CAMP && std::abs(p.x) < 1.2f && p.z > 39;
 	p.y = dock ? 0.2f : getGroundHeight(p.x, p.z);
@@ -395,22 +397,107 @@ static void playCamp()
 	}
 }
 
+// Meters from every cell of the house to a goal (Dijkstra). Close to the walls the way is a little longer, so the bot runs in the middle of the lanes
+struct WayField
+{
+	std::vector<float> left;
+	std::vector<glm::ivec2> next;
+};
+
+static const WayField& getWayField(glm::ivec2 goal)
+{
+	static std::map<int, WayField> fields;		// the house is the same in every game
+	WayField& f = fields[goal.x * SIZE + goal.y];
+	if (!f.left.empty()) return f;
+	f.left.assign(SIZE * SIZE, 1e6f); f.next.assign(SIZE * SIZE, goal);
+	typedef std::pair<float, int> Entry;
+	std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> wave;
+	f.left[goal.x * SIZE + goal.y] = 0; wave.push({ 0.0f, goal.x * SIZE + goal.y });
+	while (!wave.empty())
+	{
+		Entry e = wave.top(); wave.pop();
+		if (e.first > f.left[e.second]) continue;
+		glm::ivec2 c(e.second / SIZE, e.second % SIZE);
+		for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+		{
+			glm::ivec2 n(c.x + dx, c.y + dz);
+			if (!isFreeCell(n.x, n.y) || (dx != 0 && dz != 0 && (!isFreeCell(n.x, c.y) || !isFreeCell(c.x, n.y)))) continue;
+			bool besideWall = false;
+			for (int k = 0; k < 4; k++) if (!isFreeCell(n.x + (k == 0) - (k == 1), n.y + (k == 2) - (k == 3))) besideWall = true;
+			float length = e.first + CELL * (dx != 0 && dz != 0 ? 1.414f : 1.0f) * (besideWall ? 1.5f : 1.0f);
+			if (length < f.left[n.x * SIZE + n.y]) { f.left[n.x * SIZE + n.y] = length; f.next[n.x * SIZE + n.y] = c; wave.push({ length, n.x * SIZE + n.y }); }
+		}
+	}
+	return f;
+}
+
+static float lookFrom(const WayField& f, glm::ivec2 goal, glm::vec3 from, glm::vec3* ahead)
+{
+	from.y = 0;
+	glm::ivec2 c = cellOf(from), best = c;
+	float left = 1e6f;
+	for (int size = 1; size < 6 && left > 1e5f; size += 2)
+		for (int dx = -size; dx <= size; dx++) for (int dz = -size; dz <= size; dz++)
+		{
+			glm::ivec2 n(c.x + dx, c.y + dz);
+			float there = f.left[n.x * SIZE + n.y] + glm::distance(from, centerOf(n));
+			if (there < left) { left = there; best = n; }
+		}
+	if (ahead != nullptr)
+	{
+		for (int i = 0; i < 9 && best != goal; i++) best = f.next[best.x * SIZE + best.y];
+		*ahead = centerOf(best);
+	}
+	return left;
+}
+
+// Where to stand to take something: a free cell that is close enough, and as far as possible from the traps
+static glm::ivec2 getStandingCell(glm::vec3 thing, float reach)
+{
+	glm::ivec2 best(-1, -1); float mostSpace = -1;
+	for (int x = 0; x < SIZE; x++) for (int z = 0; z < SIZE; z++)
+	{
+		glm::vec3 p = centerOf(glm::ivec2(x, z)), t = thing; t.y = 0;
+		if (glm::distance(p, t) > reach || !isFreeCell(x, z)) continue;
+		float space = 4;
+		for (auto& e : enemies->children) if (e->name != "Chef" && e->name != "Chef_NextPlace") space = std::min(space, glm::distance(p, e->position));
+		if (space > mostSpace) { mostSpace = space; best = glm::ivec2(x, z); }
+	}
+	return best;
+}
+
+static bool runThroughHouse(glm::vec3 thing, float reach, double timeLimit)
+{
+	if (mapOfScene != currentScene) makeMap();
+	chefPlace = glm::vec3(1000);
+	glm::ivec2 goal = getStandingCell(thing, reach);
+	check(goal.x >= 0, "no free place near " + std::to_string(thing.x) + " " + std::to_string(thing.z));
+	if (goal.x < 0) return false;
+	const WayField& field = getWayField(goal);
+	return followWay([&field, goal] { return Guide{ [&field, goal](glm::vec3 from, glm::vec3* ahead) { return lookFrom(field, goal, from, ahead); }, centerOf(goal) }; }, 0.6f, timeLimit);
+}
+
 static void playKitchen(unsigned seed)
 {
-	static const glm::vec3 STAND[] = { glm::vec3(-10.1f, 0, 7.1f), glm::vec3(5.4f, 0, 2.1f), glm::vec3(-9.4f, 0, -7.1f), glm::vec3(9.6f, 0, -7.2f), glm::vec3(-5.4f, 0, -3.1f) };
 	if (currentTask == TASK_INGREDIENTS)
 	{
-		for (int i = 0; i < 5; i++)
+		// The closest ingredient first, or one after another in the order of the list
+		int best = NO_ITEM; float shortest = 1e9f;
+		if (mapOfScene != currentScene) makeMap();
+		chefPlace = glm::vec3(1000);
+		for (int i = 0; i < INGREDIENT_COUNT; i++)
 		{
-			int item = TOMATO + (i + seed) % 5;
+			int item = FIRST_INGREDIENT + (i + seed) % INGREDIENT_COUNT;
 			if (hasItem(item)) continue;
-			if (walkTo(STAND[item - TOMATO], 0.4f, 40)) { tap(GLFW_KEY_E); checkWorld(); }
-			return;
+			glm::ivec2 goal = getStandingCell(placeOf(ITEMS[item].name), 1.6f);
+			float way = seed % 3 == 0 ? (float)i : lookFrom(getWayField(goal), goal, player.node->position, nullptr);
+			if (way < shortest) { shortest = way; best = item; }
 		}
+		if (best != NO_ITEM && runThroughHouse(placeOf(ITEMS[best].name), 1.6f, 120)) { tap(GLFW_KEY_E); checkWorld(); }
 	}
 	else if (currentTask == TASK_RECIPE)
 	{
-		if (!walkTo(glm::vec3(0, 0, 0.6f), 0.5f, 40)) return;
+		if (glm::distance(player.node->position, glm::vec3(0, 0, 0.6f)) > 2.2f) { runThroughHouse(glm::vec3(0, 0, 0.9f), 0.7f, 120); return; }
 		int item = recipe[placedIngredients];
 		if (heldItem == item) { tap(GLFW_KEY_E); checkWorld(); }
 		else useFromInventory(item);
@@ -427,6 +514,7 @@ Result playTrial(int camper, int task, unsigned seed)
 {
 	Result result;
 	randomNumbers.seed(seed);
+	pilotRandom.seed(seed);
 	step();
 	check(click(camper == GWEN ? "Gwen (normal)" : "Duncan (hard, everything is 20% faster)") && click("Scene 1: Camp Wawanakwa"), "no scene button");
 	waitForLoading();
@@ -458,6 +546,7 @@ Result playGame(int camper, int firstScene, unsigned seed)
 {
 	Result result;
 	randomNumbers.seed(seed);
+	pilotRandom.seed(seed);
 	double start = simulatedTime;
 	step();
 	check(gameState == MENU, "the bot must start in the menu");

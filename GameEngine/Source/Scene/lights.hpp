@@ -29,7 +29,7 @@ extern glm::vec3 spotDirection;
 extern glm::vec3 spotColor;
 
 // Objects that give light. The flame is their child
-void addTorch(Node* parent, glm::vec3 position);
+void addTorch(Node* parent, glm::vec3 position, bool isBlue = false);
 void addCampfire(Node* parent, const std::string& name, glm::vec3 position, bool isBurning);
 
 void updateDayAndNight();

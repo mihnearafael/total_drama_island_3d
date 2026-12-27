@@ -44,25 +44,26 @@ void updateDayAndNight()
 	skyColor = glm::mix(skyColor, glm::vec3(0.95f, 0.55f, 0.32f), sunset * 0.7f);
 }
 
-static void addFlame(Node* parent, glm::vec3 position, float size, glm::vec3 color, bool isBurning)
+static void addFlame(Node* parent, glm::vec3 position, float size, const char* texture, glm::vec3 color, bool isBurning)
 {
-	Node* flame = addObject(parent, "Flame", "flame", "", position);
+	Node* flame = addObject(parent, "Flame", "flame", texture, position);
 	flame->shader = flameShader.get();
 	flame->scale = glm::vec3(size);
 	flame->visible = isBurning;
 	pointLights.push_back({ parent->getWorldPosition() + position + glm::vec3(0.0f, size, 0.0f), color, true, flame });
 }
 
-void addTorch(Node* parent, glm::vec3 position)
+void addTorch(Node* parent, glm::vec3 position, bool isBlue)
 {
-	Node* torch = addObject(parent, "Torch", "torch", "camp", position, 0.0f, SOLID);
-	addFlame(torch, glm::vec3(0.0f, 2.1f, 0.0f), 0.7f, glm::vec3(1.6f, 0.95f, 0.45f), true);
+	Node* torch = addObject(parent, "Torch", "torch", isBlue ? "ice" : "camp", position, 0.0f, SOLID);
+	glm::vec3 color = isBlue ? glm::vec3(0.55f, 1.0f, 1.8f) : glm::vec3(1.6f, 0.95f, 0.45f);
+	addFlame(torch, glm::vec3(0.0f, 2.1f, 0.0f), 0.7f, isBlue ? "fire_ice" : "fire", color, true);
 }
 
 void addCampfire(Node* parent, const std::string& name, glm::vec3 position, bool isBurning)
 {
 	Node* campfire = addObject(parent, name, "campfire", "camp", position, 0.0f, SOLID);
-	addFlame(campfire, glm::vec3(0.0f, 0.2f, 0.0f), 1.7f, glm::vec3(2.4f, 1.3f, 0.5f), isBurning);
+	addFlame(campfire, glm::vec3(0.0f, 0.2f, 0.0f), 1.7f, "fire", glm::vec3(2.4f, 1.3f, 0.5f), isBurning);
 }
 
 // Fires are never still: two sines with different speeds look random. The place makes every fire different

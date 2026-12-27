@@ -6,13 +6,14 @@
 in vec2 textureCoord; 
 in vec3 norm;
 in vec3 fragPos;
-in vec3 textureWeights;
+in vec4 textureWeights;
 
 out vec4 fragColor;
 
 uniform sampler2D texture_diffuse1;
 uniform sampler2D texture_diffuse2;
 uniform sampler2D texture_diffuse3;
+uniform sampler2D texture_diffuse4;
 uniform vec3 color;
 uniform vec3 viewPos;
 
@@ -88,7 +89,8 @@ void main()
 	// Lab 7: textures mixed together. Only the mountains use more than the first one
 	vec3 objectColor = texture(texture_diffuse1, textureCoord).rgb * textureWeights.x
 		+ texture(texture_diffuse2, textureCoord).rgb * textureWeights.y
-		+ getRock(normal) * textureWeights.z;
+		+ getRock(normal) * textureWeights.z
+		+ texture(texture_diffuse4, textureCoord).rgb * textureWeights.w;
 
 	// Far away everything fades into the sky
 	float fog = smoothstep(150.0f, 420.0f, distance(viewPos, fragPos));

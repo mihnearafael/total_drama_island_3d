@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "../Enemies/traps.hpp"
 #include "../Game/game.hpp"
 #include "../Globals/globals.hpp"
 #include "../Items/inventory.hpp"
@@ -19,6 +20,7 @@ static const float JUMP_SPEED = 10.0f;
 static const float SECOND_JUMP_SPEED = 6.0f;
 static const float HARD_HIT_SPEED = 5.0f;
 static const float INVULNERABLE_TIME = 1.5f;
+static const float GREASE_GRIP = 1.5f;		// how fast the feet find hold on grease, 1 / seconds
 
 static const float FLIGHT_TIME = 5.0f;
 static const float FLIGHT_HEIGHT = 80.0f;	// higher than all the mountains
@@ -171,8 +173,10 @@ void updatePlayer(float dt)
 	glm::vec3 direction = readDirection();
 	float speed = window.isPressed(GLFW_KEY_LEFT_SHIFT) ? SPRINT_SPEED : RUN_SPEED;
 
-	player.velocity.x = direction.x * speed;
-	player.velocity.z = direction.z * speed;
+	// Normally the player has the wanted speed at once. On grease the velocity only changes a little in every step
+	float grip = isOnGrease(player.node->position) ? std::min(1.0f, GREASE_GRIP * dt) : 1.0f;
+	player.velocity.x = glm::mix(player.velocity.x, direction.x * speed, grip);
+	player.velocity.z = glm::mix(player.velocity.z, direction.z * speed, grip);
 	player.impactVelocity = player.velocity;
 	moveBody(player.node->position, player.velocity, player.onGround, dt);
 

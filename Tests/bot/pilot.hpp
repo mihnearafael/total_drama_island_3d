@@ -1,12 +1,20 @@
 // Finds the way through the long trials: the bot tries many short plans with the real rules of the game, then presses the keys of the best one
 #pragma once
 #include <functional>
+#include <random>
 #include <vector>
 #include "driver.hpp"
 
-typedef std::function<std::vector<glm::vec3>()> Way;		// the points to run along. They are asked again and again, because a raft moves
+// A guide knows for every place how many meters are left, and where to look from there
+struct Guide
+{
+	std::function<float(glm::vec3 from, glm::vec3* ahead)> look;		// ahead can be nullptr
+	glm::vec3 end;
+};
+typedef std::function<Guide()> Way;		// asked again and again, because a raft moves
 
 extern int plansForEachStep;		// how many plans the bot compares. With fewer plans it plays like a clumsy person
+extern std::mt19937 pilotRandom;	// another player in each game
 extern int mistakes;				// in percent: how often it presses the wrong keys, or the right ones too late
 extern long plansTried, simulatedSteps;
 

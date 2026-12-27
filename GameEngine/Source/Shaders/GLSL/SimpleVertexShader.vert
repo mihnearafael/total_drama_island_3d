@@ -9,7 +9,7 @@ layout (location = 2) in vec2 texCoord;
 out vec2 textureCoord;
 out vec3 norm;
 out vec3 fragPos;
-out vec3 textureWeights;
+out vec4 textureWeights;
 
 uniform mat4 MVP;
 uniform mat4 model;
@@ -19,6 +19,6 @@ void main()
 	textureCoord = texCoord;
 	fragPos = vec3(model * vec4(pos, 1.0f));
 	norm = mat3(transpose(inverse(model)))*normals;
-	textureWeights = vec3(1.0f, 0.0f, 0.0f);	// only the first texture
+	textureWeights = vec4(1.0f, 0.0f, 0.0f, 0.0f);	// only the first texture
 	gl_Position = MVP * vec4(pos, 1.0f);
 }

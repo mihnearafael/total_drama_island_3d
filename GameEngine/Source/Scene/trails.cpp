@@ -17,7 +17,8 @@ const Trail TRAILS[] =
 	{ 18.0f, 10.0f, 36.0f, 10.0f, 1.2f, 1.2f },			// from the camp to the lagoon
 	{ -18.0f, 10.0f, 18.0f, 10.0f, 1.2f, 1.2f },		// the two roads of the camp
 	{ 0.0f, 40.0f, 0.0f, -14.0f, 1.2f, 1.2f },
-	{ 0.0f, 0.0f, 200.0f, 0.0f, 0.0f, 0.0f }			// the lagoon starts at 0, so its places are simply x and z
+	{ 0.0f, 0.0f, 200.0f, 0.0f, 0.0f, 0.0f },			// the lagoon and the house start at 0, so their places are simply x and z
+	{ 0.0f, 0.0f, 200.0f, 0.0f, 0.0f, 0.0f }
 };
 
 // The walls beside the trails go from corner to corner (x, z), always with the trail on their right side
@@ -58,7 +59,17 @@ glm::vec3 getTrailPlace(int trail, float along, float across)
 	glm::vec2 direction = getDirection(TRAILS[trail]);
 	float x = TRAILS[trail].startX + direction.x * along - direction.y * across;
 	float z = TRAILS[trail].startZ + direction.y * along + direction.x * across;
-	return glm::vec3(x, glm::max(getTerrainHeight(x, z), PLATFORM_LEVEL), z);
+	float height = trail == HOUSE ? 0.0f : glm::max(getTerrainHeight(x, z), PLATFORM_LEVEL);
+	return glm::vec3(x, height, z);
+}
+
+const char* getTrailTextures(int trail)
+{
+	if (trail == HOUSE)
+		return "kitchen";
+	if (trail == LAGOON || trail == LAGOON_PATH)
+		return "sea";
+	return trail >= MOUNTAIN_1 && trail <= MOUNTAIN_3 ? "ice" : "camp";
 }
 
 float getPlaceOnTrail(int trail, glm::vec3 place)
@@ -75,7 +86,7 @@ float getTrailTurn(int trail)
 
 Node* addOnTrail(Node* parent, const std::string& name, const std::string& file, int trail, float along, float across, float turn)
 {
-	Node* node = file.empty() ? parent->addChild(name) : addObject(parent, name, file, "camp", glm::vec3(0.0f), 0.0f, SOLID);
+	Node* node = file.empty() ? parent->addChild(name) : addObject(parent, name, file, getTrailTextures(trail), glm::vec3(0.0f), 0.0f, SOLID);
 	node->position = getTrailPlace(trail, along, across);
 
 	// How much the trail climbs on 2 meters gives the angle of the slope
@@ -163,8 +174,8 @@ void buildTrails()
 	Node* walls = environment->addChild("Walls");
 	addWall(walls, ALLEY_WALL, "palisade", "camp");
 	addWall(walls, MOUNTAIN_WALL, "cliff", "rock");
-	addWall(walls, LAGOON_WALL_1, "palisade", "camp");
-	addWall(walls, LAGOON_WALL_2, "palisade", "camp");
+	addWall(walls, LAGOON_WALL_1, "palisade", "sea");
+	addWall(walls, LAGOON_WALL_2, "palisade", "sea");
 
 	// Every part of the long trails has the same gates of torches, with a heart near the middle
 	Node* torches = environment->addChild("Torches");
@@ -172,8 +183,8 @@ void buildTrails()
 	{
 		for (float along : { 10.0f, 30.0f, 50.0f, 70.0f })
 		{
-			addTorch(torches, getTrailPlace(trail, along, -4.9f));
-			addTorch(torches, getTrailPlace(trail, along, 4.9f));
+			addTorch(torches, getTrailPlace(trail, along, -4.9f), trail >= MOUNTAIN_1);
+			addTorch(torches, getTrailPlace(trail, along, 4.9f), trail >= MOUNTAIN_1);
 		}
 		addPickup("heart", getTrailPlace(trail, 54.0f, 0.0f) + glm::vec3(0.0f, 1.0f, 0.0f));
 		addPickup("marshmallow", getTrailPlace(trail, 30.0f, -3.0f) + glm::vec3(0.0f, 0.8f, 0.0f));

@@ -10,14 +10,19 @@ struct Trail
 	float startHeight, endHeight;
 };
 
-// Barrel Alley and the mountain have three parts each, with a corner between them. The lagoon has only platforms and no ground
-enum TrailNumber { ALLEY_1, ALLEY_2, ALLEY_3, MOUNTAIN_1, MOUNTAIN_2, MOUNTAIN_3, LAGOON_PATH, CAMP_ROAD_1, CAMP_ROAD_2, LAGOON };
+// Barrel Alley and the mountain have three parts each, with a corner between them. The lagoon has only platforms and no ground.
+// Lagoon and house are not real trails: their places are simply x and z
+enum TrailNumber { ALLEY_1, ALLEY_2, ALLEY_3, MOUNTAIN_1, MOUNTAIN_2, MOUNTAIN_3, LAGOON_PATH, CAMP_ROAD_1, CAMP_ROAD_2, LAGOON, HOUSE };
 extern const Trail TRAILS[];
 
 const glm::vec3 CAMP_CENTER(0.0f, 1.2f, 14.0f);		// here the catapults throw the player
 
-// A place on a trail: meters from its start and meters to the right of its middle. On the lagoon these numbers are x and z
+// A place on a trail: meters from its start and meters to the right of its middle
 glm::vec3 getTrailPlace(int trail, float along, float across);
+
+// Every trial has its own colors: wood in the alley, ice on the mountain, corals on the lagoon, steel in Chef's house.
+// This is the name of the texture. Models that also have another shape end with _name
+const char* getTrailTextures(int trail);
 
 // The opposite: how many meters from the start of a trail a place is
 float getPlaceOnTrail(int trail, glm::vec3 place);

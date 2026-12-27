@@ -16,9 +16,12 @@ static const float LADLE_HEIGHT = 3.0f;		// higher he cannot reach
 static const float WAIT_TIME = 2.0f;
 static const glm::vec3 PLACE_AT_TABLE(0.5f, 0.0f, -3.5f);	// here he waits for the recipe
 
-// The floor of the kitchen as a grid of squares, 1 x 1 each
-static const int COLUMNS = 24;
-static const int ROWS = 18;
+// The floor of the whole house as a grid of squares. Its first corner is in the north-west.
+// The squares are so small that not even a thin post fits between the middles of two free ones
+static const float SQUARE = 0.5f;
+static const int COLUMNS = 156;
+static const int ROWS = 72;
+static const glm::vec3 CORNER(-39.0f, 0.0f, -27.0f);
 static bool isFree[COLUMNS][ROWS];
 static const int UNREACHED = 1000;
 static int steps[COLUMNS][ROWS];		// how many squares away from the goal
@@ -31,7 +34,7 @@ static float stepPhase = 0.0f;
 
 static glm::vec3 getSquareCenter(int column, int row)
 {
-	return glm::vec3(column - COLUMNS / 2 + 0.5f, 0.0f, row - ROWS / 2 + 0.5f);
+	return CORNER + SQUARE * glm::vec3(column + 0.5f, 0.0f, row + 0.5f);
 }
 
 static float getGroundDistance(glm::vec3 a, glm::vec3 b)
@@ -148,6 +151,16 @@ static glm::vec3 chooseNextPlace(glm::vec3 goal)
 	return best;
 }
 
+// Can he walk straight to a place? Some furniture is wider at the top, so this looks at the height of his knees and of his chest
+static bool isWayFree(glm::vec3 direction, float distance)
+{
+	for (float height : { 0.7f, 1.1f })
+		if (getFreeDistance(chef->position + glm::vec3(0.0f, height, 0.0f), direction, distance, 0.4f) < distance)
+			return false;
+
+	return true;
+}
+
 static void walkTo(glm::vec3 place, float dt)
 {
 	glm::vec3 way = place - chef->position;
@@ -198,7 +211,7 @@ void updateChef(float dt)
 
 	// If nothing is between him and the goal he goes straight to it, otherwise from square to square
 	glm::vec3 direction = (goal - chef->position) / distance;
-	if (getFreeDistance(chef->position + glm::vec3(0.0f, 0.6f, 0.0f), direction, distance, 0.4f) >= distance)
+	if (isWayFree(direction, distance))
 		nextPlace->position = goal;
 	else if (getGroundDistance(chef->position, nextPlace->position) < 0.05f)
 		nextPlace->position = chooseNextPlace(goal);
