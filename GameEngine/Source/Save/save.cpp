@@ -29,8 +29,8 @@ static bool goesToCheckpoint = false;		// a player who has lost gets full hearts
 static unsigned int getChecksum(const std::string& text)
 {
 	unsigned int sum = 0;
-	for (unsigned char character : text)
-		sum = 31 * sum + character;		// 31 *: the order of the characters counts too
+	for (unsigned char letter : text)
+		sum = 31 * sum + letter;		// 31 *: the order of the characters counts too
 
 	return sum;
 }

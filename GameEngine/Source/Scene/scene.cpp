@@ -57,8 +57,7 @@ Node* addObject(Node* parent, const std::string& name, const std::string& file, 
 // Can the camera see an object, or is it beside the picture, hidden by the fog or too small? The model is somewhere in a ball around its origin
 static bool isInView(const Node& node, const glm::mat4& matrix)
 {
-	float size = std::max({ glm::length(matrix[0]), glm::length(matrix[1]), glm::length(matrix[2]) });
-	float radius = node.model->radius * size;
+	float radius = node.model->radius * getLargestScale(matrix);
 	glm::vec3 way = glm::vec3(matrix[3]) - camera.position;
 	float distance = glm::length(way);
 	if (distance > FOG_END + radius || distance > SMALLEST * radius)
@@ -117,7 +116,7 @@ void drawScene()
 	float width = height * window.getWidth() / window.getHeight();
 	viewAngle = std::atan(std::sqrt(width * width + height * height));
 
-	// The values that are the same for every object
+	// The values that are the same for every object. A shader that does not have one of them ignores it
 	for (Shader* shader : { simpleShader.get(), lightShader.get(), itemShader.get(), flameShader.get(),
 		flagShader.get(), mountainShader.get(), waterShader.get() })
 	{

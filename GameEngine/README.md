@@ -7,7 +7,7 @@ The 3D part of our Computer Graphics homework, built on the GameEngine project f
 ## How to run it
 
 - **Windows:** open `GameEngine.sln` in Visual Studio 2022, choose Debug or Release and x86, press F5. Or double-click `windows_build_and_run.bat`.
-- **Linux and macOS:** install CMake and GLFW, then run `./macos_or_linux_build_and_run.sh`.
+- **Linux and macOS:** install CMake, GLFW and GLEW, then run `./macos_or_linux_build_and_run.sh`.
 
 The game needs a graphics card with OpenGL 3.3.
 
@@ -37,9 +37,10 @@ Win and you are the Total Drama Island Champion, with a rank from C to S. Marshm
 | E | Take, use, start a catapult |
 | I | Inventory: look at an item, hold it, use it |
 | F5, F9 | Save, load |
+| Enter | Start after the story, go back to the menu after the end |
 | Esc | Pause |
 
-Gwen is the normal game. With Duncan the traps, the barrels and Chef are 20% faster.
+Gwen is the normal game. With Duncan everything that moves against you is 20% faster: traps, rafts, barrels and Chef.
 
 Water and hard hits cost a whole heart, soft hits and Chef's ladle cost half a heart. The campfires on the trails are checkpoints and fill your hearts.
 
@@ -78,7 +79,7 @@ Each kind of behaviour has its own shaders in `Shaders/GLSL` (Labs 3 and 9):
 | --- | --- |
 | `Simple` | Objects with textures and light |
 | `Light` | Things that shine, like the sun |
-| `Mountain` | The ground: sand, grass, rock and snow, mixed by height |
+| `Mountain` | The ground: sand, grass, rock and snow, mixed by height, by the slope and by the distance to the trails |
 | `Water` | The sea and the lagoon |
 | `Flag` | Cloth that waves in the wind |
 | `Item` | Things that float and turn until you take them |

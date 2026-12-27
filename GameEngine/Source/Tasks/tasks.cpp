@@ -125,11 +125,11 @@ static int getItemInReach()
 	if (currentTask <= TASK_GOLDEN_FLAG)
 		return isNear(scene->find(ITEMS[currentTask].name), FLAG_REACH) ? currentTask : NO_ITEM;
 
-	int first = currentTask == TASK_CABIN ? KEY : FIRST_INGREDIENT;
-	int last = currentTask == TASK_CABIN ? KEY : LAST_INGREDIENT;
+	if (currentTask == TASK_CABIN && isNear(scene->find(ITEMS[KEY].name), TAKE_DISTANCE))
+		return KEY;
 
-	if (currentTask == TASK_CABIN || currentTask == TASK_INGREDIENTS)
-		for (int item = first; item <= last; item++)
+	if (currentTask == TASK_INGREDIENTS)
+		for (int item = FIRST_INGREDIENT; item <= LAST_INGREDIENT; item++)
 			if (isNear(scene->find(ITEMS[item].name), TAKE_DISTANCE))
 				return item;
 

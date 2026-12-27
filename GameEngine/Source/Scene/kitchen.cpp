@@ -225,6 +225,7 @@ static void addRoom(const Room& room)
 	addWall(room, middle + corner, -z, DEPTH, -90.0f);			// east
 }
 
+// One sign on each side of the wall. The sine and the cosine of the angle give the direction in which a sign looks
 static void addSigns(const Doorway& doorway)
 {
 	float angle = glm::radians(doorway.turn);
@@ -257,7 +258,7 @@ static void addLamps()
 		Node* lamp = addObject(environment, "Lamp", "lamp", "kitchen", place, 0.0f, MOVING);
 		Node* bulb = addObject(lamp, "Bulb", "sphere", "", glm::vec3(0.0f, 0.02f, 0.0f));
 		bulb->shader = lightShader.get();
-		bulb->scale = glm::vec3(0.007f);
+		bulb->scale = glm::vec3(0.007f);		// the sphere of the engine has a radius of 20
 		bulb->color = glm::vec3(0.4f) + 0.6f * l.color;
 		pointLights.push_back({ place - glm::vec3(0.0f, 0.3f, 0.0f), l.color, false });
 	}

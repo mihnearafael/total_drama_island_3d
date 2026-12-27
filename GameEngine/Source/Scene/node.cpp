@@ -1,5 +1,7 @@
 #include "node.hpp"
 
+#include <algorithm>
+
 #include "glm/gtc/matrix_transform.hpp"
 
 // Adds an empty object below this one
@@ -50,4 +52,9 @@ glm::mat4 Node::getWorldMatrix() const
 glm::vec3 Node::getWorldPosition() const
 {
 	return glm::vec3(getWorldMatrix()[3]);
+}
+
+float getLargestScale(const glm::mat4& matrix)
+{
+	return std::max({ glm::length(glm::vec3(matrix[0])), glm::length(glm::vec3(matrix[1])), glm::length(glm::vec3(matrix[2])) });
 }

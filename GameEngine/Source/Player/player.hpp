@@ -7,8 +7,8 @@ struct Player
 {
 	Node* node = nullptr;				// its position is the point between the feet
 	glm::vec3 velocity{ 0.0f };
-	glm::vec3 impactVelocity{ 0.0f };	// the velocity before the ground stopped the player, for the spikes
-	glm::vec3 safePosition{ 0.0f };		// the last dry place where nothing touched the player, who returns here from the water
+	glm::vec3 impactVelocity{ 0.0f };	// the velocity before something stopped the player, for the damage of the traps
+	glm::vec3 safePosition{ 0.0f };		// the last dry place where nothing touched the player, who returns here from the water or when something holds them
 	float heldTime = 0.0f;				// for how many seconds something holds a player who wants to move
 	bool onGround = true;
 	bool canJumpAgain = true;			// one more jump in the air

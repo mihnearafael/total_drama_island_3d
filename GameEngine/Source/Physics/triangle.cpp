@@ -14,9 +14,8 @@ bool overlaps(const Box& a, const Box& b)
 // A quick test for objects that are far away: is a ball around the whole object near the place?
 static bool isAround(const Node& node, const glm::mat4& matrix, const Box& place)
 {
-	float size = std::max({ glm::length(matrix[0]), glm::length(matrix[1]), glm::length(matrix[2]) });
 	glm::vec3 center = glm::vec3(matrix[3]);
-	glm::vec3 radius(node.model->radius * size);
+	glm::vec3 radius(node.model->radius * getLargestScale(matrix));
 	return overlaps({ center - radius, center + radius }, place);
 }
 

@@ -24,10 +24,10 @@ glm::vec3 spotColor(0.0f);
 // The sun goes around the island. When it is below the horizon, the moon shines from the other side
 void updateDayAndNight()
 {
-	float angle = glm::radians(50.0f + 360.0f * (float)(gameTime / DAY_LENGTH));
+	float angle = glm::radians(50.0f + 360.0f * (float)(gameTime / DAY_LENGTH));		// the game starts in the morning, with the sun at 50 degrees
 	float height = std::sin(angle) + 0.25f;			// + 0.25: the day is longer than the night
 	float day = glm::smoothstep(-0.15f, 0.25f, height);		// 0 = night, 1 = day
-	float sunset = std::max(0.0f, 1.0f - std::abs(height - 0.1f) / 0.35f);
+	float sunset = std::max(0.0f, 1.0f - std::abs(height - 0.1f) / 0.35f);		// 1 = the sun is just above the horizon, 0 = it is far from there
 
 	glm::vec3 sunDirection = glm::normalize(glm::vec3(std::cos(angle), height, 0.45f));
 	isNight = height < 0.0f;

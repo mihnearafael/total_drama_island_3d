@@ -82,6 +82,7 @@ void startGuiFrame()
 static void beginWindow(const char* name, float x, float y, float width, ImGuiWindowFlags flags = 0)
 {
 	ImVec2 screen = ImGui::GetMainViewport()->Size;
+	// 12 pixels away from the side of the screen where it is
 	ImVec2 margin(x == 0.5f ? 0.0f : (0.5f - x) * 24.0f, y == 0.5f ? 0.0f : (0.5f - y) * 24.0f);
 
 	ImGui::SetNextWindowPos(ImVec2(screen.x * x + margin.x, screen.y * y + margin.y), ImGuiCond_Always, ImVec2(x, y));
@@ -239,22 +240,24 @@ static void drawStory()
 	ImGui::End();
 }
 
-// A heart from two circles and a triangle, like in the 2D game. fill: 0 = empty, 0.5 = half, 1 = full
-static void drawHeart(float fill)
+// A heart from two circles and a triangle, like in the 2D game. Only its left part is drawn: 0.5 = half of it, 1 = all
+static void drawHeartPart(ImVec2 p, float s, float part, ImU32 color)
 {
 	ImDrawList* list = ImGui::GetWindowDrawList();
+	list->PushClipRect(p, ImVec2(p.x + s * part, p.y + s), true);
+	list->AddCircleFilled(ImVec2(p.x + 0.27f * s, p.y + 0.30f * s), 0.26f * s, color);
+	list->AddCircleFilled(ImVec2(p.x + 0.73f * s, p.y + 0.30f * s), 0.26f * s, color);
+	list->AddTriangleFilled(ImVec2(p.x + 0.04f * s, p.y + 0.42f * s), ImVec2(p.x + 0.96f * s, p.y + 0.42f * s), ImVec2(p.x + 0.5f * s, p.y + 0.96f * s), color);
+	list->PopClipRect();
+}
+
+// First the whole heart in grey, then the full part of it in red
+static void drawHeart(float fill)
+{
 	ImVec2 p = ImGui::GetCursorScreenPos();
 	float s = 1.4f * ImGui::GetFontSize();
-
-	for (float part : { 1.0f, fill })
-	{
-		ImU32 color = part == 1.0f && fill != 1.0f ? IM_COL32(102, 76, 87, 255) : IM_COL32(235, 33, 56, 255);
-		list->PushClipRect(p, ImVec2(p.x + s * part, p.y + s), true);
-		list->AddCircleFilled(ImVec2(p.x + 0.27f * s, p.y + 0.30f * s), 0.26f * s, color);
-		list->AddCircleFilled(ImVec2(p.x + 0.73f * s, p.y + 0.30f * s), 0.26f * s, color);
-		list->AddTriangleFilled(ImVec2(p.x + 0.04f * s, p.y + 0.42f * s), ImVec2(p.x + 0.96f * s, p.y + 0.42f * s), ImVec2(p.x + 0.5f * s, p.y + 0.96f * s), color);
-		list->PopClipRect();
-	}
+	drawHeartPart(p, s, 1.0f, IM_COL32(102, 76, 87, 255));
+	drawHeartPart(p, s, fill, IM_COL32(235, 33, 56, 255));
 
 	ImGui::Dummy(ImVec2(s, s));
 	ImGui::SameLine();

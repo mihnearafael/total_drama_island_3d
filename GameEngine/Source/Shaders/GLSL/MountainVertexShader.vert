@@ -27,6 +27,7 @@ void main()
 
 	textureCoord = pos.xz / 4.0f;
 	fragPos = vec3(model * vec4(pos, 1.0f));
+	// With this matrix the normals stay perpendicular to the surface, also if the object is stretched
 	norm = mat3(transpose(inverse(model))) * normals;
 	gl_Position = MVP * vec4(pos, 1.0f);
 }

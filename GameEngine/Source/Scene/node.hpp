@@ -33,3 +33,6 @@ struct Node
 	glm::mat4 getWorldMatrix() const;
 	glm::vec3 getWorldPosition() const;
 };
+
+// How much a matrix makes things larger. Its first three columns are the axes of the object, so it is the longest of them
+float getLargestScale(const glm::mat4& matrix);
