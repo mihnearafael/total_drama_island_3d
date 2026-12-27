@@ -1,0 +1,9 @@
+# Build output
+Build/
+Bin/
+Intermediate/
+.vs/
+.DS_Store
+imgui.ini
+savegame.txt
+__pycache__/
