@@ -11,6 +11,56 @@ Short names used below:
 - `COURSE` = `/home/mihnea-rafael/Documents/University/Year 3/Semester 1/Computer Graphics`
 - `DOWNLOADS` = `/home/mihnea-rafael/Downloads`
 
+## 0. Checklist: everything the team asked for
+
+Taken from every message of 27 December 2026. `[x]` = done and tested, `[~]` = built but must be tested again after the last changes, `[ ]` = open.
+The 118 rows of `REQUIREMENTS.md` come on top of this list and always win if something disagrees.
+
+**Rules that are always true**
+
+- The v2 PDF is the law, the older PDF is ignored. Nothing is skipped, shortened or reinterpreted. If something is unclear: ask.
+- No crash, no game-breaking bug. Nothing deprecated, checked by a strict 3.3 core context, by compiler warnings and by a search.
+- Code close to the labs, short functions, one comment line above each, the lab named where it comes from, math explained in one sentence.
+- Only C++, shaders, project files, art and `.md` files in the repo. No Python, no scripts of our own.
+- Only Gwen and Duncan. The 2D part, the old 3D version, the labs and the original baseline are never changed.
+- Commits only on the local branch `game-3d`, never pushed. Test code, `NOTES.md` and `REQUIREMENTS.md` stay outside the submission.
+- Extras are welcome if they are cool and need little code: sprint, double jump, marshmallows and rank, hearts, idol, moving traps, random recipe.
+
+**The game**
+
+- [~] Six tasks in a fixed order, shown one by one, each only near its place
+- [~] Three long trials with many kinds of traps, checkpoints and catapults; the terrain was rebuilt for them
+- [~] Traps far enough apart, not possible to jump over two rows or over the cannons; dodging needs reflexes
+- [~] A cannon stops shooting at a player who has passed it
+- [~] Hitboxes exact to the smallest detail, no invisible walls, nobody floats (roofs, rocks, logs, boats, platforms)
+- [ ] Each of the three trials has its own colors and designs of the traps, they must not look copied
+- [ ] Many decorations, so that the big island looks amazing (also R84: 2 points for good looks)
+- [ ] Bigger house for Chef, longer list of ingredients, more obstacles there
+- [ ] The levels make sense, are challenging but fair, and fun
+
+**Tests (Step 3 of the first message)**
+
+- [ ] At least one test or visual check for every row of `REQUIREMENTS.md`
+- [ ] Bot plays whole games; random input; bad input; seeds are logged; thousands of games
+- [ ] Every way to win, lose and restart, many times in a row; same rules as the 2D part
+- [ ] Every bug of the old 3D version (section 8) is not in the new one
+- [ ] Many keys at once, opposite keys, spamming, keys during loading, during flights and after the end
+- [ ] Collisions at high speed, in corners, at the edge of the map, with several objects; nobody gets stuck or falls out
+- [ ] 10 to 240 frames per second, a long freeze; resize, minimise, switch away
+- [ ] Long sessions: crashes, memory, slowdown, NaN
+- [ ] Clean Debug and Release builds from a fresh copy; Windows build
+- [ ] Test loop with agents of different models, until 3 full rounds in a row find nothing new, with new scenarios each time
+- [ ] Every fixed bug has its own test; no test is weakened or deleted to pass
+
+**After that**
+
+- [ ] Bonuses, each after a saved working copy: octree (R111), Gerstner water with explanation (R112, R113), skybox (R115), one more to choose (R114)
+- [ ] Step 4: read the PDF from page 1 like the teacher, look at every submitted file once more
+- [ ] `REQUIREMENTS.md`: a status for every row. Final report with proof, file and function for each number
+- [ ] README: how to run, controls, files, labs, libraries, AI art, water explanation. 10-minute checklist for the team
+- [ ] Somebody of the team builds the project in Visual Studio 2022 on Windows (not possible on this laptop)
+- [ ] Tell the team when the version is ready to play, then go on testing in a separate copy
+
 ## 1. Decisions already made
 
 - Only the v2 PDF counts. The older PDF that looks like it is ignored.
@@ -19,7 +69,7 @@ Short names used below:
 - The 2D part, the old 3D version, the labs and the original baseline are never changed.
 - Only what is important, close to the lab and course materials, without a huge amount of code.
 - The story: six tasks in a fixed order.
-- Extras of the newer README are welcome if they are cool and cheap. In: sprint, double jump, marshmallows and a final rank, heart pickups, immunity idols, swinging and spinning traps, random recipe order. Out (too much code): moving rafts, falling planks, ferry, lift, crabs, grease, meatballs, stamina, confession cam, diving bonus, hearts from the beach flags.
+- Extras of the newer README are in if they are cool and cheap: sprint, double jump, marshmallows and a final rank, heart pickups, the immunity idol, moving traps, rafts, random recipe order.
 - Falling into water costs a full heart, Chef's touch half a heart.
 - The engine changes B1 to B9 are allowed, in our copy.
 - One commit per finished step, on the local branch `game-3d`. Nothing is pushed.
