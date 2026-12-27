@@ -1,0 +1,105 @@
+#include "resources.hpp"
+
+#include <filesystem>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <vector>
+
+#include "../Model/objLoader.hpp"
+#include "../Texture/textureLoader.hpp"
+
+std::unique_ptr<Shader> simpleShader;
+std::unique_ptr<Shader> lightShader;
+std::unique_ptr<Shader> flameShader;
+std::unique_ptr<Shader> flagShader;
+std::unique_ptr<Shader> mountainShader;
+std::unique_ptr<Shader> waterShader;
+
+static std::map<std::string, Model> models;
+static std::map<std::string, unsigned int> textureIds;
+
+// The models that the current scene needs, and how many of them are ready
+static std::vector<Model*> neededModels;
+static size_t readyModels = 0;
+
+void loadShaders()
+{
+	simpleShader = std::make_unique<Shader>("SimpleVertexShader.vert", "SimpleFragmentShader.frag");
+	lightShader = std::make_unique<Shader>("LightVertexShader.vert", "LightFragmentShader.frag");
+	flameShader = std::make_unique<Shader>("FlameVertexShader.vert", "FlameFragmentShader.frag");
+	flagShader = std::make_unique<Shader>("FlagVertexShader.vert", "SimpleFragmentShader.frag");
+	mountainShader = std::make_unique<Shader>("MountainVertexShader.vert", "SimpleFragmentShader.frag");
+	waterShader = std::make_unique<Shader>("WaterVertexShader.vert", "WaterFragmentShader.frag");
+}
+
+Model* getModel(const std::string& file, const std::string& textures)
+{
+	std::string key = file + " " + textures;
+
+	if (models.count(key) == 0)
+	{
+		models[key].file = file;
+		models[key].textures = textures;
+		neededModels.push_back(&models[key]);
+	}
+
+	return &models[key];
+}
+
+// Every texture is read only once, no matter how many models use it
+unsigned int getTexture(const std::string& name)
+{
+	if (textureIds.count(name) == 0)
+		textureIds[name] = LoadTexture(("Resources/Textures/" + name + ".bmp").c_str());
+
+	return textureIds[name];
+}
+
+bool loadNextModel()
+{
+	if (readyModels == neededModels.size())
+		return false;
+
+	Model* model = neededModels[readyModels];
+	readyModels++;
+
+	// The loader of the engine stops the program if a file is missing, so check first
+	std::string path = "Resources/Models/" + model->file + ".obj";
+	if (!std::filesystem::exists(path))
+	{
+		std::cout << "Missing model: " << path << std::endl;
+		return true;
+	}
+
+	std::vector<Texture> textures;
+	std::istringstream names(model->textures);
+	std::string name;
+	while (names >> name)
+		textures.push_back({ getTexture(name), "texture_diffuse" });
+
+	ObjLoader loader;
+	model->mesh = std::make_unique<Mesh>(loader.loadObj(path, textures));
+	return true;
+}
+
+// Part of the models that are ready, between 0 and 1
+float getLoadingProgress()
+{
+	if (neededModels.empty())
+		return 1.0f;
+
+	return (float)readyModels / neededModels.size();
+}
+
+// Frees the models and textures of the old scene
+void deleteModels()
+{
+	for (auto& texture : textureIds)
+		glDeleteTextures(1, &texture.second);
+
+	textureIds.clear();
+	models.clear();
+	neededModels.clear();
+	readyModels = 0;
+}

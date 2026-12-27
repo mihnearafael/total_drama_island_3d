@@ -78,9 +78,11 @@ def camp():
     s = Shape()
     for i in range(30): s.box((0, -0.06, -8.7 + i * 0.6), (4.0 - 0.1 * (i % 3), 0.12, 0.54), PLANK if i % 4 else DARK_PLANK)
     for x in (-1.6, 1.6): s.box((x, -0.24, 0), (0.2, 0.24, 18), DARK_PLANK)
+    save("dock", s)
+    s = Shape()
     for i in range(5):
         for x in (-2.0, 2.0): s.add(Shape().lathe([(-5, 0.16), (0.55, 0.14)], 6, BARK, None, RINGS), (x, 0, 8.4 - i * 3.6))
-    save("dock", s)
+    save("dock_posts", s)
 
     s = Shape().lathe([(-0.4, 1.2), (0.25, 1.0)], 8, (0.55, 0.36, 0.95, 0.4), None, (0.55, 0.36, 0.95, 0.4), False)
     for i in range(3):
@@ -180,8 +182,8 @@ def kitchen():
     w, d, h = 12.0, 9.0, 5.0
     save("kitchen_floor", Shape().quad((-w, 0, d), (w, 0, d), (w, 0, -d), (-w, 0, -d), (0, 0, 6, 4.5)))
     save("kitchen_ceiling", Shape().quad((-w, h, -d), (w, h, -d), (w, h, d), (-w, h, d), (0, 0, 5, 4)))
-    s = Shape().quad((-w, 0, -d), (w, 0, -d), (w, h, -d), (-w, h, -d), (0, 0, 5, 1)).quad((w, 0, d), (-w, 0, d), (-w, h, d), (w, h, d), (0, 0, 5, 1))
-    save("kitchen_walls", s.quad((-w, 0, d), (-w, 0, -d), (-w, h, -d), (-w, h, d), (0, 0, 4, 1)).quad((w, 0, -d), (w, 0, d), (w, h, d), (w, h, -d), (0, 0, 4, 1)))
+    save("wall_long", Shape().quad((-w, 0, 0), (w, 0, 0), (w, h, 0), (-w, h, 0), (0, 0, 5, 1)))
+    save("wall_short", Shape().quad((-d, 0, 0), (d, 0, 0), (d, h, 0), (-d, h, 0), (0, 0, 4, 1)))
 
     s = Shape().box((0, 0.05, 0), (1.9, 0.1, 0.9), IRON).box((0, 0.96, 0), (2.04, 0.08, 1.06), COUNTER)
     for x in (-0.5, 0.5): s.box((x, 0.51, 0), (1.0, 0.82, 1.0), CABINET)

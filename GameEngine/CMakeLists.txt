@@ -16,10 +16,12 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/Bin)
 
 # Find source files (they are all in this folder)
 file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS ${SRC_DIR}/*.cpp)
+# Dear ImGui: the 2D windows of the game
+file(GLOB IMGUI_FILES CONFIGURE_DEPENDS ${DEPS_INCLUDE}/imgui/*.cpp)
 if(NOT MSVC)
     add_compile_options(-Wall -Wdeprecated -Wdeprecated-copy-dtor)
 endif()
-add_executable(${PROJECT_NAME} ${SRC_FILES})
+add_executable(${PROJECT_NAME} ${SRC_FILES} ${IMGUI_FILES})
 
 # Set compiler warnings / colors
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
