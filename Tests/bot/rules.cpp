@@ -1454,18 +1454,20 @@ static void testReach()
 // F5 and F9 work while playing, in the inventory and in the pause
 static void testSaveKeys()
 {
-	for (GameState state : { PLAYING, INVENTORY, PAUSED })
+	for (GameState state : { PLAYING, INVENTORY, PAUSED, STORY })
 	{
 		startScene(CAMP); hideEnemies(); hideTraps();
 		glm::vec3 there = onGround(3, 30); place(there); step();
 		if (state == INVENTORY) tap(GLFW_KEY_I);
 		if (state == PAUSED) tap(GLFW_KEY_ESCAPE);
+		if (state == STORY) gameState = STORY;
 		check(gameState == state, "wrong state before saving");
 		messageTime = 0; tap(GLFW_KEY_F5);
 		check(gameState == state && messageTime > 0, "no message after saving");
 		gameState = PLAYING; place(onGround(-6, 40)); step();
 		if (state == INVENTORY) tap(GLFW_KEY_I);
 		if (state == PAUSED) tap(GLFW_KEY_ESCAPE);
+		if (state == STORY) gameState = STORY;
 		tap(GLFW_KEY_F9); while (gameState == LOADING) step(); step();
 		check(glm::distance(player.node->position, there) < 0.3f, "F9 did not bring back the saved place");
 	}

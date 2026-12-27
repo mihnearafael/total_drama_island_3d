@@ -123,14 +123,14 @@ static int getItemInReach()
 {
 	// The first three items are the three flags
 	if (currentTask <= TASK_GOLDEN_FLAG)
-		return isNear(scene->find(ITEMS[currentTask].name), FLAG_REACH) ? currentTask : NO_ITEM;
+		return isNear(items->find(ITEMS[currentTask].name), FLAG_REACH) ? currentTask : NO_ITEM;
 
-	if (currentTask == TASK_CABIN && isNear(scene->find(ITEMS[KEY].name), TAKE_DISTANCE))
+	if (currentTask == TASK_CABIN && isNear(items->find(ITEMS[KEY].name), TAKE_DISTANCE))
 		return KEY;
 
 	if (currentTask == TASK_INGREDIENTS)
 		for (int item = FIRST_INGREDIENT; item <= LAST_INGREDIENT; item++)
-			if (isNear(scene->find(ITEMS[item].name), TAKE_DISTANCE))
+			if (isNear(items->find(ITEMS[item].name), TAKE_DISTANCE))
 				return item;
 
 	return NO_ITEM;
@@ -200,7 +200,7 @@ Node* getTaskTarget()
 	if (currentTask <= TASK_GOLDEN_FLAG && isOutsideTrial())
 		return scene->find("Gate " + std::to_string(currentTask + 1));
 	if (currentTask <= TASK_GOLDEN_FLAG)
-		return scene->find(ITEMS[currentTask].name);		// the first three items are the three flags
+		return items->find(ITEMS[currentTask].name);		// the first three items are the three flags
 	if (currentTask == TASK_CABIN)
 		return scene->find(hasItem(KEY) || doorOpen ? "Door" : ITEMS[KEY].name);
 	if (currentTask == TASK_RECIPE)
@@ -211,7 +211,7 @@ Node* getTaskTarget()
 // Moves an item from the scene to the inventory
 static void takeItem(int item)
 {
-	scene->find(ITEMS[item].name)->visible = false;
+	items->find(ITEMS[item].name)->visible = false;
 	addItem(item);
 }
 
@@ -232,7 +232,7 @@ static void finishTask()
 		break;
 	case TASK_CABIN:
 		stopBarrels();
-		scene->find(ITEMS[KEY].name)->visible = true;
+		items->find(ITEMS[KEY].name)->visible = true;
 		showMessage("Chris", "All three flags! A deal is a deal: the key to Chef's cabin is now beside the totem pole. One last flight!");
 		break;
 	case TASK_RECIPE:
@@ -290,7 +290,7 @@ static void placeIngredient(int item)
 	{
 		removeItem(item);
 
-		Node* node = scene->find(ITEMS[item].name);
+		Node* node = items->find(ITEMS[item].name);
 		int column = placedIngredients % 5;		// two rows of five
 		int row = placedIngredients / 5;
 		node->position = scene->find("Table")->position + glm::vec3(-1.4f + 0.7f * column, 1.3f, 0.4f - 0.8f * row);
@@ -306,7 +306,7 @@ static void placeIngredient(int item)
 	{
 		for (int i = 0; i < placedIngredients; i++)
 		{
-			scene->find(ITEMS[recipe[i]].name)->visible = false;
+			items->find(ITEMS[recipe[i]].name)->visible = false;
 			addItem(recipe[i]);
 		}
 		placedIngredients = 0;
@@ -361,7 +361,7 @@ static void openGates()
 void updateTasks(float dt)
 {
 	// A flag is taken by touching it, like in the 2D game
-	if (currentTask <= TASK_GOLDEN_FLAG && isNear(scene->find(ITEMS[currentTask].name), FLAG_DISTANCE))
+	if (currentTask <= TASK_GOLDEN_FLAG && isNear(items->find(ITEMS[currentTask].name), FLAG_DISTANCE))
 	{
 		takeItem(currentTask);
 		finishFlag();

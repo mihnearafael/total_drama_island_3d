@@ -6,7 +6,7 @@ The 3D part of our Computer Graphics homework, built on the GameEngine project f
 
 ## How to run it
 
-- **Windows:** open `GameEngine.sln` in Visual Studio 2022, choose Debug or Release and x86, press F5. Or double-click `windows_build_and_run.bat`.
+- **Windows:** open `GameEngine.sln` in Visual Studio 2022, choose **Release** and x86, press F5. Debug works too, but it is slower. `windows_build_and_run.bat` always makes the Debug version.
 - **Linux and macOS:** install CMake, GLFW and GLEW, then run `./macos_or_linux_build_and_run.sh`.
 
 The game needs a graphics card with OpenGL 3.3.
@@ -85,8 +85,24 @@ Each kind of behaviour has its own shaders in `Shaders/GLSL` (Labs 3 and 9):
 | `Item` | Things that float and turn until you take them |
 | `Flame` | Fire |
 
+## Our complex algorithm: how the light works
+
+For point 8 of the homework we chose the light. Lab 9 has one light, here every pixel adds three kinds (`Scene/lights.cpp` and `SimpleFragmentShader.frag`):
+
+- **The sun or the moon** goes around the island and changes its color during the day. A whole day takes two minutes.
+- **Torches, campfires and lamps** get weaker with the distance d, by 1 / (1 + 0.1 d + 0.05 d²). In every frame only the 16 closest ones are sent to the shader.
+- **A spotlight** reaches only the points inside its cone, and its edge is soft: the flashlight at night, the lamp above the table in the house.
+
+The octree is not part of point 8, it is a bonus: it keeps the triangles of the scene in boxes, each cut into eight smaller ones, so the player is compared only with the triangles nearby.
+
+## What is different from the 2D part
+
+- There are six tasks in a fixed order, one after another, and ten ingredients.
+- Gwen and Duncan are the two campers. Everybody starts with three hearts.
+- Barrels, water, platforms and the flags are the ones from the beach, now in 3D. The other traps are new.
+
 ## What we did not make ourselves
 
-- **Libraries:** GLFW, GLEW and GLM came with the engine. We added Dear ImGui (MIT license) for the windows.
+- **Libraries:** GLFW, GLEW and GLM came with the engine. We added Dear ImGui (MIT license) for the windows. A search for `glBegin` finds only one of its comments, in `imstb_truetype.h`: an example inside `#if 0`, which is never compiled.
 - **Fonts:** Lato (SIL Open Font License) and Luckiest Guy (Apache License 2.0). Their licenses are in `Resources/Fonts`.
 - **AI:** we used AI for the models, the textures and the poster, and as a help with the code.

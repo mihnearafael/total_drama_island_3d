@@ -204,9 +204,10 @@ bool hasButton(const std::string& label)
 	return widgets.count(label) != 0 && widgets[label].frame >= ImGui::GetFrameCount() - 1;
 }
 
+// ImGui handles one event of the mouse in every frame, so its position can be older than mouseX and mouseY
 bool isMouseOn(const std::string& label)
 {
-	return hasButton(label) && widgets[label].box.Contains(ImVec2((float)mouseX, (float)mouseY));
+	return hasButton(label) && widgets[label].box.Contains(ImGui::GetIO().MousePos);
 }
 
 bool click(const std::string& label)

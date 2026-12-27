@@ -506,6 +506,7 @@ void drawGui()
 	case STORY:
 		drawInfoWindow();
 		drawStory();
+		drawMessage();
 		break;
 	case PLAYING:
 		drawMarker();

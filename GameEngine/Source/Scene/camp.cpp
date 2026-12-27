@@ -82,6 +82,10 @@ void buildCamp()
 	sun->shader = lightShader.get();
 	sun->scale = lightScale * 2.0f;		// lightScale comes from the engine
 
+	// The game looks for these in every step, so they come before the hundreds of plants
+	buildGates();
+	buildTravellers();
+
 	Node* buildings = environment->addChild("Objects");
 	for (const Placement& p : OBJECTS)
 		addOnGround(buildings, p);
