@@ -61,7 +61,7 @@ void updateCamera()
 	rotateCamera();
 
 	// Go back from the head of the player until something is in the way, so the camera never enters a wall
-	glm::vec3 head = player.node->position + glm::vec3(0.0f, 1.6f, 0.0f);
+	glm::vec3 head = player.node->position + glm::vec3(0.0f, 1.5f, 0.0f);
 	float distance = getFreeDistance(head, -camera.viewDirection, CAMERA_DISTANCE, 0.25f);
 	camera.position = head - camera.viewDirection * distance;
 

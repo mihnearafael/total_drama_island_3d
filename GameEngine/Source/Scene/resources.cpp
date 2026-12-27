@@ -1,5 +1,6 @@
 #include "resources.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <map>
@@ -82,6 +83,8 @@ bool loadNextModel()
 
 	ObjLoader loader;
 	model->mesh = std::make_unique<Mesh>(loader.loadObj(path, textures));
+	for (const Vertex& vertex : model->mesh->vertices)
+		model->radius = std::max(model->radius, glm::length(vertex.pos));
 	return true;
 }
 

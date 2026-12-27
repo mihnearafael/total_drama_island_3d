@@ -11,6 +11,7 @@ struct Model
 	std::string file;
 	std::string textures;		// one name, or more names with spaces between them
 	std::unique_ptr<Mesh> mesh;
+	float radius = 0.0f;		// from the origin of the model to its farthest point
 };
 
 // Lab 9: a new pair of shaders for each kind of behaviour

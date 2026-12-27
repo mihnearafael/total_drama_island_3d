@@ -1,31 +1,51 @@
 #include "physics.hpp"
 
+#include <cmath>
+#include <memory>
+
 #include "../Game/game.hpp"
 #include "../Scene/scene.hpp"
 #include "../Scene/terrain.hpp"
+#include "octree.hpp"
 
 static const float GRAVITY = -20.0f;
 static const float MAX_FALL_SPEED = -30.0f;
-static const float BODY_HALF_WIDTH = 0.4f;
 static const float BODY_HEIGHT = 1.8f;
+static const float BODY_RADIUS = 0.4f;
 static const float STEP_HEIGHT = 0.3f;		// lower things are climbed without a jump
+static const float FOOT_LENGTH = 0.15f;
+static const float STEEP_NORMAL = 0.57f;	// if the normal of a surface points up less than this (over 55 degrees), nobody can stand on it
+static const float SMALL_OVERLAP = 0.02f;	// so small that nobody can see it
 static const float ISLAND_RADIUS = 68.0f;	// here the mountains are too steep to go on
-static const float GAP = 0.001f;			// a body stops just before it touches an obstacle
 
-std::vector<Box> obstacles;
+// The body is made of three balls. These are the heights of their centers: the lowest ball ends where a step ends, the highest at the top of the head
+static const float BALLS[] = { 0.7f, 1.05f, 1.4f };
 
-// Two boxes overlap when they overlap on all three axes
-bool overlaps(const Box& a, const Box& b)
+static const Box WORLD = { glm::vec3(-256.0f), glm::vec3(256.0f) };
+
+static std::unique_ptr<Octree> octree;				// the triangles of everything that stands still
+static std::vector<const Node*> movingObjects;		// the triangles of these are different in every step
+
+static void collectObstacles(const Node& node, std::vector<Triangle>& triangles)
 {
-	return a.min.x < b.max.x && a.max.x > b.min.x
-		&& a.min.y < b.max.y && a.max.y > b.min.y
-		&& a.min.z < b.max.z && a.max.z > b.min.z;
+	if (!node.visible)
+		return;
+
+	if (node.solid == SOLID)
+		addTriangles(node, WORLD, triangles);
+	else if (node.solid == MOVING)
+		movingObjects.push_back(&node);
+
+	for (const std::unique_ptr<Node>& child : node.children)
+		collectObstacles(*child, triangles);
 }
 
-Box getBodyBox(glm::vec3 position)
+void findObstacles()
 {
-	glm::vec3 half(BODY_HALF_WIDTH, 0.0f, BODY_HALF_WIDTH);
-	return { position - half, position + half + glm::vec3(0.0f, BODY_HEIGHT, 0.0f), false };
+	std::vector<Triangle> triangles;
+	movingObjects.clear();
+	collectObstacles(*scene, triangles);
+	octree = std::make_unique<Octree>(WORLD, triangles);
 }
 
 float getGroundHeight(float x, float z)
@@ -33,143 +53,223 @@ float getGroundHeight(float x, float z)
 	return currentScene == CAMP ? getTerrainHeight(x, z) : 0.0f;
 }
 
-// The smallest box around the model, after the object was moved, turned and scaled
-static Box getObjectBox(const Node& node)
+static Box getBoxAround(glm::vec3 center, float radius)
 {
-	glm::mat4 matrix = node.getWorldMatrix();
-	Box box = { glm::vec3(1000000.0f), glm::vec3(-1000000.0f), false };
-
-	for (const Vertex& vertex : node.model->mesh->vertices)
-	{
-		glm::vec3 point = glm::vec3(matrix * glm::vec4(vertex.pos, 1.0f));
-		box.min = glm::min(box.min, point);
-		box.max = glm::max(box.max, point);
-	}
-
-	return box;
+	return { center - glm::vec3(radius), center + glm::vec3(radius) };
 }
 
-static void addObstacles(const Node& node)
+// The space that a body can reach in one step
+static Box getBodyBox(glm::vec3 position)
 {
-	if (!node.visible)
+	return { position - glm::vec3(0.8f, 0.5f, 0.8f), position + glm::vec3(0.8f, BODY_HEIGHT + 0.5f, 0.8f) };
+}
+
+// How deep the balls of the body are inside things that stand still
+static float getOverlap(glm::vec3 position, const std::vector<Triangle>& triangles)
+{
+	float overlap = 0.0f;
+
+	for (float height : BALLS)
+	{
+		glm::vec3 center = position + glm::vec3(0.0f, height, 0.0f);
+		for (const Triangle& triangle : triangles)
+			if (!triangle.isMoving && overlaps(triangle.box, getBoxAround(center, BODY_RADIUS)))
+				overlap = glm::max(overlap, BODY_RADIUS - glm::distance(center, getClosestPoint(triangle, center)));
+	}
+
+	return overlap;
+}
+
+float getOverlap(glm::vec3 position)
+{
+	std::vector<Triangle> triangles;
+	octree->find(getBodyBox(position), triangles);
+	return getOverlap(position, triangles);
+}
+
+// Moves the body sideways, away from a triangle that one of its balls touches. Returns false if none of them touches it
+static bool pushAway(glm::vec3& position, const Triangle& triangle)
+{
+	bool wasPushed = false;
+
+	for (float height : BALLS)
+	{
+		glm::vec3 center = position + glm::vec3(0.0f, height, 0.0f);
+		if (!overlaps(triangle.box, getBoxAround(center, BODY_RADIUS)))
+			continue;
+
+		glm::vec3 difference = center - getClosestPoint(triangle, center);
+		float sideways = glm::length(glm::vec2(difference.x, difference.z));
+		if (glm::length(difference) >= BODY_RADIUS || sideways < 0.0001f)
+			continue;
+
+		// Pythagoras: if the closest point is this much higher or lower than the center, the ball needs less space sideways
+		float needed = std::sqrt(BODY_RADIUS * BODY_RADIUS - difference.y * difference.y) + 0.0001f;
+		position.x += difference.x / sideways * (needed - sideways);
+		position.z += difference.z / sideways * (needed - sideways);
+		wasPushed = true;
+	}
+
+	return wasPushed;
+}
+
+// The way out of one triangle can end in another one, for example in a corner, so this looks at all of them up to 4 times
+static void pushOut(glm::vec3& position, const std::vector<Triangle>& triangles)
+{
+	bool wasPushed = true;
+	for (int round = 0; round < 4 && wasPushed; round++)
+	{
+		wasPushed = false;
+		for (const Triangle& triangle : triangles)
+			if (pushAway(position, triangle))
+				wasPushed = true;
+	}
+}
+
+// The highest surface at x, z on which somebody can stand and which is not above the limit
+static float getSurface(float x, float z, float limit, const std::vector<Triangle>& triangles)
+{
+	float surface = getGroundHeight(x, z);
+	float height;
+
+	for (const Triangle& triangle : triangles)
+		if (std::abs(triangle.normal.y) > STEEP_NORMAL && getHeightAt(triangle, x, z, height) && height < limit)
+			surface = glm::max(surface, height);
+
+	return surface;
+}
+
+// The surface under the middle of the body. At an edge or over a small gap one foot is enough, but a foot does not lift the body
+static float getFloor(glm::vec3 position, float oldHeight, const std::vector<Triangle>& triangles)
+{
+	float floor = getSurface(position.x, position.z, position.y + STEP_HEIGHT, triangles);
+	if (floor > position.y - 0.05f)
+		return floor;
+
+	float limit = oldHeight + 0.01f;
+	for (glm::vec2 foot : { glm::vec2(1.0f, 0.0f), glm::vec2(-1.0f, 0.0f), glm::vec2(0.0f, 1.0f), glm::vec2(0.0f, -1.0f) })
+	{
+		float surface = getSurface(position.x + FOOT_LENGTH * foot.x, position.z + FOOT_LENGTH * foot.y, limit, triangles);
+		if (surface < limit)
+			floor = glm::max(floor, surface);
+	}
+
+	return floor;
+}
+
+// The lowest surface above the knees
+static float getCeiling(glm::vec3 position, const std::vector<Triangle>& triangles)
+{
+	float ceiling = 1000.0f;
+	float height;
+
+	for (const Triangle& triangle : triangles)
+		if (getHeightAt(triangle, position.x, position.z, height) && height > position.y + STEP_HEIGHT)
+			ceiling = glm::min(ceiling, height);
+
+	return ceiling;
+}
+
+// Moves the body to a new place, or next to it if something solid is in the way. Returns false if there is no room
+static bool goTo(glm::vec3 place, glm::vec3& position, glm::vec3& velocity, bool& onGround, const std::vector<Triangle>& triangles)
+{
+	// The border of the island is a circle
+	if (glm::length(glm::vec2(place.x, place.z)) > ISLAND_RADIUS)
+		return false;
+
+	pushOut(place, triangles);
+
+	// The head stops at the ceiling
+	float highest = getCeiling(place, triangles) - BODY_HEIGHT - 0.001f;
+	bool hitsHead = velocity.y > 0.0f && place.y > highest;
+	if (hitsHead)
+		place.y = highest;
+
+	// The feet stop on the floor. When walking downhill the body stays on the slope instead of falling in small jumps
+	float floor = getFloor(place, position.y, triangles);
+	bool isLanding = velocity.y <= 0.0f && place.y < floor + (onGround ? 0.1f : 0.0f);
+	if (isLanding || place.y < floor)
+		place.y = floor;
+
+	// Never deeper inside something than before. Things that move do not count, otherwise they could trap the body
+	float overlap = getOverlap(place, triangles);
+	if (overlap > SMALL_OVERLAP && overlap > getOverlap(position, triangles))
+		return false;
+
+	position = place;
+	onGround = isLanding;
+	if (isLanding || hitsHead)
+		velocity.y = 0.0f;
+	return true;
+}
+
+void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt)
+{
+	std::vector<Triangle> triangles;
+	octree->find(getBodyBox(position), triangles);
+	for (const Node* node : movingObjects)
+		addTriangles(*node, getBodyBox(position), triangles);
+
+	velocity.y = glm::max(velocity.y + GRAVITY * dt, MAX_FALL_SPEED);
+	glm::vec3 way = velocity * dt;
+
+	// If there is no room for the whole way, go only up or down
+	if (goTo(position + way, position, velocity, onGround, triangles))
+		return;
+	if (goTo(position + glm::vec3(0.0f, way.y, 0.0f), position, velocity, onGround, triangles))
 		return;
 
-	if (node.solid != WALK_THROUGH && node.model != nullptr && node.model->mesh != nullptr)
+	// No room there either, so the things around hold the body. It can still jump
+	onGround = velocity.y <= 0.0f;
+	velocity.y = 0.0f;
+}
+
+bool touchesObject(glm::vec3 position, const Node& node, glm::vec3& place)
+{
+	std::vector<Triangle> triangles;
+	addTriangles(node, getBodyBox(position), triangles);
+
+	// Solid things cannot come closer than the radius of the body, so there a little more is enough.
+	// The legs count too: one more ball stands on the ground
+	float radius = node.solid == WALK_THROUGH ? 0.3f : BODY_RADIUS + SMALL_OVERLAP;
+	for (float height : { radius, BALLS[0], BALLS[1], BALLS[2] })
 	{
-		Box box = getObjectBox(node);
-
-		if (node.solid == TRUNK)
+		glm::vec3 center = position + glm::vec3(0.0f, height, 0.0f);
+		for (const Triangle& triangle : triangles)
 		{
-			// Only the thin middle of a tree or a pole
-			glm::vec3 center = node.getWorldPosition();
-			box.min = glm::vec3(center.x - 0.3f, box.min.y, center.z - 0.3f);
-			box.max = glm::vec3(center.x + 0.3f, box.max.y, center.z + 0.3f);
+			place = getClosestPoint(triangle, center);
+			if (glm::distance(center, place) < radius)
+				return true;
 		}
-		obstacles.push_back(box);
-
-		if (node.solid == WALL)
-			obstacles.push_back({ glm::vec3(box.min.x, box.max.y, box.min.z), box.max + glm::vec3(0.0f, 10.0f, 0.0f), true });
 	}
-
-	for (const std::unique_ptr<Node>& child : node.children)
-		addObstacles(*child);
-}
-
-void findObstacles()
-{
-	obstacles.clear();
-	addObstacles(*scene);
-}
-
-// Would the head hit something above it if the feet were here?
-static bool hitsHead(glm::vec3 feet)
-{
-	for (const Box& obstacle : obstacles)
-		if (obstacle.min.y > feet.y && overlaps(getBodyBox(feet), obstacle))
-			return true;
 
 	return false;
 }
 
-// Moves the body along one axis (0 = Ox, 1 = Oy, 2 = Oz) and puts it back in front of what it hits
-static void moveAlongAxis(int axis, glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt)
+// How much space is around a point? It looks only as far as the longest distance
+static float getSpace(glm::vec3 point, float longest)
 {
-	glm::vec3 oldPosition = position;
-	float oldHeight = position.y;
-	position[axis] += velocity[axis] * dt;
+	std::vector<Triangle> triangles;
+	octree->find(getBoxAround(point, longest), triangles);
 
-	// The border of the island is a circle
-	if (axis != 1 && glm::length(glm::vec2(position.x, position.z)) > ISLAND_RADIUS)
-		position = oldPosition;
+	float space = glm::min(longest, point.y - glm::max(getGroundHeight(point.x, point.z), WATER_LEVEL));
+	for (const Triangle& triangle : triangles)
+		space = glm::min(space, glm::distance(point, getClosestPoint(triangle, point)));
 
-	for (const Box& obstacle : obstacles)
-	{
-		if (!overlaps(getBodyBox(position), obstacle))
-			continue;
-
-		// The top is below the feet, or so low that it can be climbed like a stair. A stair needs room for the head
-		bool canStandOnIt = obstacle.max.y - oldHeight < STEP_HEIGHT;
-		if (axis != 1 && canStandOnIt)
-			canStandOnIt = !hitsHead(glm::vec3(position.x, obstacle.max.y, position.z));
-
-		if (axis == 1 && canStandOnIt)
-		{
-			position.y = obstacle.max.y;
-			velocity.y = glm::max(velocity.y, 0.0f);
-			onGround = velocity.y == 0.0f;
-		}
-		else if (axis == 1 && velocity.y > 0.0f && oldHeight + BODY_HEIGHT <= obstacle.min.y)
-		{
-			position.y = obstacle.min.y - BODY_HEIGHT - GAP;	// the head hits something
-			velocity.y = 0.0f;
-		}
-		else if (axis != 1 && !canStandOnIt && velocity[axis] > 0.0f)
-		{
-			position[axis] = obstacle.min[axis] - BODY_HALF_WIDTH - GAP;
-		}
-		else if (axis != 1 && !canStandOnIt && velocity[axis] < 0.0f)
-		{
-			position[axis] = obstacle.max[axis] + BODY_HALF_WIDTH + GAP;
-		}
-	}
+	return space;
 }
 
-// Like in the 2D game: first the horizontal axes, then the vertical one, each corrected alone
-void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt)
+// If the space around the ball is larger than the ball, it can go that much further without meeting anything
+float getFreeDistance(glm::vec3 start, glm::vec3 direction, float length, float radius)
 {
-	bool wasOnGround = onGround;
-	onGround = false;
-	velocity.y = glm::max(velocity.y + GRAVITY * dt, MAX_FALL_SPEED);
-
-	moveAlongAxis(0, position, velocity, onGround, dt);
-	moveAlongAxis(2, position, velocity, onGround, dt);
-	moveAlongAxis(1, position, velocity, onGround, dt);
-
-	// The ground. When walking downhill the body stays on the slope instead of falling in small jumps
-	float ground = getGroundHeight(position.x, position.z);
-	bool walksDownhill = wasOnGround && !onGround && velocity.y <= 0.0f && position.y < ground + 0.1f;
-	if (position.y <= ground || walksDownhill)
+	float distance = 0.0f;
+	while (distance < length)
 	{
-		position.y = ground;
-		velocity.y = 0.0f;
-		onGround = true;
-	}
-}
-
-// Moves a small box forward in short steps until it is inside something
-float getFreeDistance(glm::vec3 start, glm::vec3 direction, float length, float halfSize)
-{
-	for (float distance = 0.0f; distance < length; distance += 0.1f)
-	{
-		glm::vec3 point = start + direction * distance;
-		Box box = { point - glm::vec3(halfSize), point + glm::vec3(halfSize), false };
-
-		if (box.min.y < glm::max(getGroundHeight(point.x, point.z), WATER_LEVEL))
+		float space = getSpace(start + direction * distance, radius + 0.5f);
+		if (space < radius)
 			return distance;
 
-		for (const Box& obstacle : obstacles)
-			if (!obstacle.invisible && overlaps(box, obstacle))
-				return distance;
+		distance += glm::max(space - radius, 0.05f);
 	}
 
 	return length;

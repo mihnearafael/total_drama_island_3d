@@ -11,8 +11,8 @@
 #include "../Tasks/tasks.hpp"
 
 static const float CHEF_SPEED = 3.0f;
-static const float TOUCH_DISTANCE = 1.3f;	// large enough that the boxes of Chef and the player never overlap
-static const float LADLE_HEIGHT = 2.0f;		// higher he cannot reach
+static const float TOUCH_DISTANCE = 1.3f;	// as far as his ladle
+static const float LADLE_HEIGHT = 3.0f;		// higher he cannot reach
 static const float WAIT_TIME = 2.0f;
 static const glm::vec3 PLACE_AT_TABLE(0.5f, 0.0f, -3.5f);	// here he waits for the recipe
 
@@ -44,37 +44,19 @@ void createChef(glm::vec3 position)
 	chef = enemies->addChild("Chef");
 	chef->position = position;
 	chef->scale = glm::vec3(1.2f);
-	buildCharacter(chef, "chef", "hat_chef");
-	addObject(chef->find("RightArm"), "Ladle", "ladle", "kitchen", glm::vec3(0.0f, -0.5f, 0.05f))->rotation.x = 90.0f;
+	buildCharacter(chef, "chef", "hat_chef", MOVING);
+	addObject(chef->find("RightArm"), "Ladle", "ladle", "kitchen", glm::vec3(0.0f, -0.5f, 0.05f), 0.0f, MOVING)->rotation.x = 90.0f;
 
 	nextPlace = enemies->addChild("Chef_NextPlace");
 	nextPlace->position = position;
 	chefWaitTime = 0.0f;
 }
 
-// Nobody can walk through Chef, but he does not stop the camera
-static Box getChefBox()
-{
-	Box box = getBodyBox(chef->position);
-	box.invisible = true;
-	return box;
-}
-
 void findFreeSquares()
 {
 	for (int column = 0; column < COLUMNS; column++)
-	{
 		for (int row = 0; row < ROWS; row++)
-		{
-			Box body = getBodyBox(getSquareCenter(column, row) + glm::vec3(0.0f, 0.05f, 0.0f));
-			isFree[column][row] = true;
-			for (const Box& obstacle : obstacles)
-				if (overlaps(body, obstacle))
-					isFree[column][row] = false;
-		}
-	}
-
-	obstacles.push_back(getChefBox());		// always the last one
+			isFree[column][row] = getOverlap(getSquareCenter(column, row)) == 0.0f;
 }
 
 static bool canStandOn(int column, int row)
@@ -222,5 +204,4 @@ void updateChef(float dt)
 		nextPlace->position = chooseNextPlace(goal);
 
 	walkTo(nextPlace->position, dt);
-	obstacles.back() = getChefBox();
 }

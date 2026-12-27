@@ -19,6 +19,8 @@
 #include "Player/followCamera.hpp"
 #include "Player/player.hpp"
 #include "Tasks/tasks.hpp"
+#include "Physics/octree.hpp"
+#include "world.hpp"
 
 // ---------- helpers
 
@@ -54,16 +56,11 @@ static void startScene(int sceneNumber, int camper = GWEN)
 	check(gameState == PLAYING, "the game does not start after the story");
 }
 
-static bool isFreePlace(glm::vec3 p)
-{
-	Box body = getBodyBox(p);
-	return std::none_of(obstacles.begin(), obstacles.end(), [&](const Box& o) { return overlaps(body, o); });
-}
-
 static glm::vec3 onGround(float x, float z) { return glm::vec3(x, getGroundHeight(x, z) + 0.001f, z); }
 
 static void place(glm::vec3 p, float turn = 180)
 {
+	playerWasMoved = true;
 	player.node->position = p;
 	player.velocity = glm::vec3(0);
 	player.onGround = true;
@@ -497,11 +494,10 @@ static void testChef(unsigned seed)
 		double time = 0;
 		while (time < 40 && player.hearts == 3)
 		{
-			player.node->position = p; player.velocity = glm::vec3(0);
+			player.node->position = p; player.velocity = glm::vec3(0); playerWasMoved = true;
 			step(1 / 30.0); time += 1 / 30.0;
 			check(std::abs(chef->position.x) < 11.7f && std::abs(chef->position.z) < 8.7f && chef->position.y == 0, "Chef left the kitchen");
-			Box body = getBodyBox(chef->position + glm::vec3(0, 0.05f, 0)); body.min += glm::vec3(0.12f, 0, 0.12f); body.max -= glm::vec3(0.12f, 0, 0.12f);
-			for (size_t i = 0; i + 1 < obstacles.size(); i++) if (overlaps(body, obstacles[i])) check(false, "Chef walks through furniture at " + std::to_string(chef->position.x) + " " + std::to_string(chef->position.z));
+			if (overlapAt(chef->position) > 0.12f) check(false, "Chef walks through furniture at " + std::to_string(chef->position.x) + " " + std::to_string(chef->position.z));
 		}
 		if (player.hearts == 3) check(false, "Chef does not reach " + std::to_string(p.x) + " " + std::to_string(p.z) + ", he is at " + std::to_string(chef->position.x) + " " + std::to_string(chef->position.z));
 		else { reached++; near(player.hearts, 2.5f, 0.001f, "damage of the ladle"); }
@@ -516,14 +512,25 @@ static void testWalls(int sceneNumber, unsigned seed)
 {
 	std::mt19937 random(seed);
 	startScene(sceneNumber);
-	std::vector<Box> all = obstacles;
-	if (sceneNumber == KITCHEN) all.pop_back();
+	std::vector<Box> all;
+	std::function<void(const Node&)> visit = [&](const Node& n)
+	{
+		std::vector<Triangle> triangles;
+		if (n.visible && n.solid != WALK_THROUGH && n.name != "Ceiling") addTriangles(n, { glm::vec3(-10000), glm::vec3(10000) }, triangles);
+		if (!triangles.empty())
+		{
+			Box box = triangles[0].box;
+			for (const Triangle& t : triangles) { box.min = glm::min(box.min, t.box.min); box.max = glm::max(box.max, t.box.max); }
+			all.push_back(box);
+		}
+		for (auto& c : n.children) visit(*c);
+	};
+	for (Node* group : { environment, enemies }) visit(*group);
+
 	int pushes = 0;
 	for (const Box& o : all)
 	{
-		if (o.invisible) continue;
 		glm::vec3 center = (o.min + o.max) * 0.5f, half = (o.max - o.min) * 0.5f;
-		if (half.x > 11 && half.z > 8) continue;		// the ceiling
 		for (int side = 0; side < 12; side++)
 		{
 			float angle = glm::radians(30.0f * side + random() % 20);
@@ -531,8 +538,8 @@ static void testWalls(int sceneNumber, unsigned seed)
 			float edge = std::min(std::abs(way.x) > 0.01f ? (half.x + 0.42f) / std::abs(way.x) : 1e9f, std::abs(way.z) > 0.01f ? (half.z + 0.42f) / std::abs(way.z) : 1e9f);
 			glm::vec3 p = center + way * (edge + 0.3f);
 			p = onGround(p.x, p.z);
-			if (sceneNumber == CAMP && p.y < -0.55f) p.y = 0.21f;		// from the dock and the platforms
-			if (glm::length(glm::vec2(p.x, p.z)) > 67.5f || !isFreePlace(p) || (sceneNumber == KITCHEN && (std::abs(p.x) > 11.5f || std::abs(p.z) > 8.5f))) continue;
+			if (sceneNumber == CAMP && p.y < -0.55f) p.y = surfaceAt(glm::vec3(p.x, 0.5f, p.z), 0) + 0.001f;		// from the dock and the platforms
+			if (p.y < -0.55f || glm::length(glm::vec2(p.x, p.z)) > 67.5f || !isFreePlace(p) || (sceneNumber == KITCHEN && (std::abs(p.x) > 11.5f || std::abs(p.z) > 8.5f))) continue;
 			hideEnemies(); player.hearts = 3; player.hasIdol = false;
 			placeLookingAt(p, center);
 			double fps = side % 3 == 0 ? 12 : side % 3 == 1 ? 60 : 200;
@@ -549,8 +556,79 @@ static void testWalls(int sceneNumber, unsigned seed)
 			pushes++;
 		}
 	}
-	std::cout << "scene " << sceneNumber << ": " << all.size() << " obstacles, pushed " << pushes << " times" << std::endl;
+	std::cout << "scene " << sceneNumber << ": " << all.size() << " solid objects, pushed " << pushes << " times; feet on a surface " << onSurface << ", at an edge " << onFoot << ", held " << wedged << std::endl;
 	check(pushes > (sceneNumber == CAMP ? 2000 : 150), "too few pushes");
+}
+
+// ---------- R97, R111: the octree and the exact triangles, compared with a second method
+
+static bool isSame(const Triangle& a, const Triangle& b) { return a.a == b.a && a.b == b.b && a.c == b.c; }
+
+// The octree must find exactly the triangles that a look at all of them finds
+static void testOctree(unsigned seed, int boxes)
+{
+	std::mt19937 random(seed);
+	std::uniform_real_distribution<float> part(0, 1);
+	startScene(seed % 4 == 0 ? KITCHEN : CAMP);
+	const std::vector<Triangle>& all = allTriangles();
+	Octree octree({ glm::vec3(-256), glm::vec3(256) }, all);
+	long found = 0;
+	for (int i = 0; i < boxes; i++)
+	{
+		// Mostly around an object, sometimes anywhere, small and large
+		const Triangle& t = all[random() % all.size()];
+		glm::vec3 center = i % 5 == 0 ? glm::vec3(part(random) - 0.5f, part(random) * 0.1f, part(random) - 0.5f) * 280.0f : t.a + (glm::vec3(part(random), part(random), part(random)) - 0.5f) * 3.0f;
+		glm::vec3 half = glm::vec3(part(random), part(random), part(random)) * (i % 50 == 0 ? 20.0f : 1.5f);
+		Box box = { center - half, center + half };
+		std::vector<Triangle> result;
+		octree.find(box, result);
+		std::vector<const Triangle*> expected;
+		for (const Triangle& other : all) if (overlaps(other.box, box)) expected.push_back(&other);
+		for (const Triangle* e : expected) if (std::none_of(result.begin(), result.end(), [&](const Triangle& r) { return isSame(r, *e); })) check(false, "the octree misses a triangle");
+		for (const Triangle& r : result) if (!overlaps(r.box, box)) check(false, "the octree finds a triangle from somewhere else");
+		found += expected.size();
+	}
+	// The octree of the game itself, through the function that uses it
+	for (int i = 0; i < boxes; i++)
+	{
+		const Triangle& t = all[random() % all.size()];
+		glm::vec3 p = t.a + (glm::vec3(part(random), part(random), part(random)) - 0.5f) * 3.0f - glm::vec3(0, 1, 0);
+		near(getOverlap(p), overlapAt(p), 0.0005f, "how deep a body is inside an obstacle");
+		glm::vec3 point = t.a + (glm::vec3(part(random), part(random), part(random)) - 0.5f) * 3.0f;
+		near(glm::distance(point, getClosestPoint(t, point)), distanceTo(t, point), 0.0005f, "distance to a triangle");
+	}
+	std::cout << boxes << " boxes in scene " << currentScene << " with " << all.size() << " triangles, " << found << " found" << std::endl;
+}
+
+// Random walks and jumps from the top of every object and from everywhere on the ground: the feet must always be on a surface, checkWorld looks at that
+static void testFeet(unsigned seed, int walks)
+{
+	std::mt19937 random(seed);
+	std::uniform_real_distribution<float> part(0, 1);
+	int sceneNumber = seed % 3 == 0 ? KITCHEN : CAMP;
+	startScene(sceneNumber, seed % 2);
+	int started = 0;
+	for (int i = 0; i < walks; i++)
+	{
+		const Triangle& t = allTriangles()[random() % allTriangles().size()];
+		glm::vec3 p = (t.a + t.b + t.c) / 3.0f;
+		if (i % 4 == 0) p = glm::vec3(part(random) * 120 - 60, 0, part(random) * 100 - 60) * (sceneNumber == CAMP ? 1.0f : 0.1f);
+		p.y = surfaceAt(glm::vec3(p.x, p.y, p.z), 0.05f) + 0.002f;
+		if (!isFreePlace(p) || glm::length(glm::vec2(p.x, p.z)) > 67 || p.y < -0.55f) continue;
+		started++;
+		place(p, part(random) * 360);
+		double fps = i % 3 == 0 ? 30 : i % 3 == 1 ? 60 : 144;
+		int keys[] = { GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D, GLFW_KEY_LEFT, GLFW_KEY_RIGHT, GLFW_KEY_LEFT_SHIFT };
+		for (int k = 0; k < 2.5 * fps && gameState == PLAYING; k++)
+		{
+			if (k % 20 == 0) { releaseKeys(); for (int n = 0; n < 3; n++) key(keys[random() % 7], true); if (random() % 3 == 0) key(GLFW_KEY_SPACE, true); }
+			hideEnemies(); player.hearts = 3;
+			if (sceneNumber == KITCHEN) chefWaitTime = 1;
+			step(1 / fps);
+		}
+		releaseKeys();
+	}
+	std::cout << "scene " << sceneNumber << ": " << started << " walks; feet on a surface " << onSurface << ", at an edge " << onFoot << ", held " << wedged << std::endl;
 }
 
 // Which objects have no box? They must be things that nobody expects to be solid
@@ -629,7 +707,7 @@ static void testBarrels()
 					place(onGround(0, 22)); step();
 					Node* b = firstBarrel();
 					if (b == nullptr) continue;
-					for (int i = 0; i < 100; i++) { player.node->position = onGround(0, 22); step(); }
+					for (int i = 0; i < 100; i++) { player.node->position = onGround(0, 22); playerWasMoved = true; step(); }
 					if (!b->visible) continue;
 					glm::vec3 p = b->position + t.way * 2.5f; p = onGround(p.x, p.z);
 					if (!isFreePlace(p)) continue;
@@ -665,7 +743,7 @@ static void testTraps()
 		near(3 - player.hearts, way == 0 ? 0.5f : 1.0f, 0.001f, "damage of the spikes, way " + std::to_string(way));
 		check(player.velocity.y > 3, "no hop out of the spikes");
 		float hearts = player.hearts;
-		for (int i = 0; i < 80; i++) { player.node->position = spikes; step(1 / 60.0); }
+		for (int i = 0; i < 80; i++) { player.node->position = spikes; playerWasMoved = true; step(1 / 60.0); }
 		near(player.hearts, hearts, 0.001f, "damage during the 1.5 s after a hit");
 	}
 	// Water: a whole heart, back to the last dry place
@@ -875,6 +953,8 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "walls1") testWalls(CAMP, number);
 	else if (name == "walls2") testWalls(KITCHEN, number);
 	else if (name == "notsolid") listWalkThrough();
+	else if (name == "octree") testOctree(number, 20000);
+	else if (name == "feet") testFeet(number, 400);
 	else if (name == "barrels") testBarrels();
 	else if (name == "traps") testTraps();
 	else if (name == "lights") testLights();

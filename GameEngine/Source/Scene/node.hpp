@@ -6,8 +6,8 @@
 
 #include "resources.hpp"
 
-// What the player bumps into: nothing, the box of the model, only the trunk of a tree, or a wall nobody can jump over
-enum Solid { WALK_THROUGH, WHOLE_MODEL, TRUNK, WALL };
+// Can the player bump into it? The triangles of solid objects are read only once, those of moving objects in every step
+enum Solid { WALK_THROUGH, SOLID, MOVING };
 
 // One object of the scene graph. Position, rotation and scale are relative to the parent
 struct Node

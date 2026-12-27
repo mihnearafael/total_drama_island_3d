@@ -20,37 +20,36 @@ struct Placement
 	float x, z;
 	float turn;			// degrees around Oy
 	float size;
-	Solid solid;
 };
 
 static const Placement OBJECTS[] =
 {
 	// The beach
-	{ "Rock_Beach1", "rock", "camp", -7.0f, 39.0f, 20.0f, 1.3f, WHOLE_MODEL },
-	{ "Rock_Beach2", "rock", "camp", 8.0f, 40.0f, 75.0f, 1.0f, WHOLE_MODEL },
-	{ "Log_Beach", "log", "camp", -8.0f, 34.0f, 25.0f, 1.0f, WHOLE_MODEL },
-	{ "Gull_Beach", "gull", "camp", -5.0f, 37.0f, 40.0f, 1.0f, TRUNK },
-	{ "Gull_Rock", "gull", "camp", 10.0f, 37.5f, -60.0f, 1.0f, TRUNK },
+	{ "Rock_Beach1", "rock", "camp", -7.0f, 39.0f, 20.0f, 1.3f },
+	{ "Rock_Beach2", "rock", "camp", 8.0f, 40.0f, 75.0f, 1.0f },
+	{ "Log_Beach", "log", "camp", -8.0f, 34.0f, 25.0f, 1.0f },
+	{ "Gull_Beach", "gull", "camp", -5.0f, 37.0f, 40.0f, 1.0f },
+	{ "Gull_Rock", "gull", "camp", 10.0f, 37.5f, -60.0f, 1.0f },
 
 	// The middle of the camp
-	{ "Signpost", "signpost", "sign", 3.2f, 20.0f, 0.0f, 1.0f, TRUNK },
-	{ "Campfire", "campfire", "camp", 0.0f, 3.0f, 0.0f, 1.0f, WHOLE_MODEL },
-	{ "Log_Fire1", "log", "camp", -3.6f, 3.0f, 90.0f, 1.0f, WHOLE_MODEL },
-	{ "Log_Fire2", "log", "camp", 3.6f, 3.0f, 90.0f, 1.0f, WHOLE_MODEL },
-	{ "Totem", "totem", "totem", -9.0f, 1.0f, 20.0f, 1.2f, WHOLE_MODEL },
-	{ "Cabin_Gophers", "cabin", "camp", -15.0f, 23.0f, 90.0f, 1.0f, WHOLE_MODEL },
-	{ "Cabin_Bass", "cabin", "camp", 15.0f, 23.0f, -90.0f, 1.0f, WHOLE_MODEL },
-	{ "Cabin_Chef", "chef_cabin", "camp", 15.0f, -5.0f, 0.0f, 1.0f, WHOLE_MODEL },
+	{ "Signpost", "signpost", "sign", 3.2f, 20.0f, 0.0f, 1.0f },
+	{ "Campfire", "campfire", "camp", 0.0f, 3.0f, 0.0f, 1.0f },
+	{ "Log_Fire1", "log", "camp", -3.6f, 3.0f, 90.0f, 1.0f },
+	{ "Log_Fire2", "log", "camp", 3.6f, 3.0f, 90.0f, 1.0f },
+	{ "Totem", "totem", "totem", -9.0f, 1.0f, 20.0f, 1.2f },
+	{ "Cabin_Gophers", "cabin", "camp", -15.0f, 23.0f, 90.0f, 1.0f },
+	{ "Cabin_Bass", "cabin", "camp", 15.0f, 23.0f, -90.0f, 1.0f },
+	{ "Cabin_Chef", "chef_cabin", "camp", 15.0f, -5.0f, 0.0f, 1.0f },
 
 	// The rocks at the end of Barrel Alley
-	{ "Rock_Alley1", "rock", "camp", -65.0f, 6.0f, 10.0f, 3.2f, WALL },
-	{ "Rock_Alley2", "rock", "camp", -65.0f, 11.0f, 80.0f, 3.4f, WALL },
-	{ "Rock_Alley3", "rock", "camp", -65.0f, 15.5f, 40.0f, 3.0f, WALL },
+	{ "Rock_Alley1", "rock", "camp", -65.0f, 6.0f, 10.0f, 3.2f },
+	{ "Rock_Alley2", "rock", "camp", -65.0f, 11.0f, 80.0f, 3.4f },
+	{ "Rock_Alley3", "rock", "camp", -65.0f, 15.5f, 40.0f, 3.0f },
 
 	// The rocks behind the golden flag
-	{ "Rock_Top1", "rock", "camp", -4.5f, -62.0f, 10.0f, 2.8f, WALL },
-	{ "Rock_Top2", "rock", "camp", 0.0f, -63.5f, 60.0f, 3.2f, WALL },
-	{ "Rock_Top3", "rock", "camp", 4.5f, -62.0f, 130.0f, 2.8f, WALL },
+	{ "Rock_Top1", "rock", "camp", -4.5f, -62.0f, 10.0f, 2.8f },
+	{ "Rock_Top2", "rock", "camp", 0.0f, -63.5f, 60.0f, 3.2f },
+	{ "Rock_Top3", "rock", "camp", 4.5f, -62.0f, 130.0f, 2.8f },
 };
 
 // Torches give light at night: x, z
@@ -84,14 +83,14 @@ static const float WATER_OBJECTS_Y = 0.2f;		// height of the dock and of the pla
 // Adds an object from a table, standing on the ground
 static Node* addOnGround(Node* parent, const std::string& name, const Placement& p)
 {
-	Node* node = addObject(parent, name, p.file, p.textures, glm::vec3(p.x, getTerrainHeight(p.x, p.z), p.z), p.turn, p.solid);
+	Node* node = addObject(parent, name, p.file, p.textures, glm::vec3(p.x, getTerrainHeight(p.x, p.z), p.z), p.turn, SOLID);
 	node->scale = glm::vec3(p.size);
 	return node;
 }
 
 static void addTorch(Node* parent, const std::string& name, glm::vec2 place)
 {
-	Node* torch = addOnGround(parent, name, { "", "torch", "camp", place.x, place.y, 0.0f, 1.0f, TRUNK });
+	Node* torch = addOnGround(parent, name, { "", "torch", "camp", place.x, place.y, 0.0f, 1.0f });
 	Node* flame = addObject(torch, "Flame", "flame", "", glm::vec3(0.0f, 2.1f, 0.0f));
 	flame->shader = flameShader.get();
 	flame->scale = glm::vec3(0.7f);
@@ -101,33 +100,33 @@ static void addTorch(Node* parent, const std::string& name, glm::vec2 place)
 // A pole with a waving cloth. The tasks look for these names
 static void addFlag(const std::string& name, const std::string& texture, float x, float y, float z, float turn)
 {
-	Node* pole = addObject(environment, "Flagpole", "flagpole", "camp", glm::vec3(x, y, z), turn, TRUNK);
+	Node* pole = addObject(environment, "Flagpole", "flagpole", "camp", glm::vec3(x, y, z), turn, SOLID);
 	Node* cloth = addObject(pole, name, "flag", texture, glm::vec3(0.05f, 2.7f, 0.0f));
 	cloth->shader = flagShader.get();
 }
 
-// Fences or rocks on both sides of a track. Nobody can jump over them, so the barrels cannot be avoided
+// High walls on both sides of the tracks, so the barrels cannot be avoided
 static void addTrackSides(Node* parent)
 {
 	for (int i = 0; i < 10; i++)
 	{
 		float x = -21.0f - 4.0f * i;
-		addOnGround(parent, "Fence", { "", "fence", "camp", x, 4.5f, 0.0f, 1.0f, WALL });
-		addOnGround(parent, "Fence", { "", "fence", "camp", x, 15.5f, 180.0f, 1.0f, WALL });
+		addOnGround(parent, "Palisade", { "", "palisade", "camp", x, 4.5f, 0.0f, 1.0f });
+		addOnGround(parent, "Palisade", { "", "palisade", "camp", x, 15.5f, 180.0f, 1.0f });
 	}
 
 	for (int i = 0; i < 4; i++)
 	{
 		float x = 20.0f + 4.0f * i;
-		addOnGround(parent, "Fence", { "", "fence", "camp", x, 4.5f, 0.0f, 1.0f, WALL });
-		addOnGround(parent, "Fence", { "", "fence", "camp", x, 15.5f, 180.0f, 1.0f, WALL });
+		addOnGround(parent, "Palisade", { "", "palisade", "camp", x, 4.5f, 0.0f, 1.0f });
+		addOnGround(parent, "Palisade", { "", "palisade", "camp", x, 15.5f, 180.0f, 1.0f });
 	}
 
 	for (int i = 0; i < 12; i++)
 	{
 		float z = -16.0f - 4.0f * i;
-		addOnGround(parent, "Rock", { "", "rock", "camp", -7.5f, z, 50.0f * i, 2.3f, WALL });
-		addOnGround(parent, "Rock", { "", "rock", "camp", 7.5f, z, 70.0f * i, 2.3f, WALL });
+		addOnGround(parent, "Cliff", { "", "cliff", "rock", -7.0f, z, 90.0f, 1.0f });
+		addOnGround(parent, "Cliff", { "", "cliff", "rock", 7.0f, z, -90.0f, 1.0f });
 	}
 }
 
@@ -157,16 +156,15 @@ static void addForest(Node* parent)
 		{
 			const char* file = FILES[i % 5];
 			float size = 1.1f + 0.15f * (i % 4);
-			addOnGround(parent, file, { "", file, "camp", x, z, 40.0f * (i % 9), size, TRUNK });
+			addOnGround(parent, file, { "", file, "camp", x, z, 40.0f * (i % 9), size });
 		}
 	}
 }
 
 void buildCamp()
 {
-	Node* ground = addObject(environment, "Ground", "plane1", "sand grass rock", glm::vec3(0.0f));
+	Node* ground = addObject(environment, "Ground", "ground", "sand grass rock", glm::vec3(0.0f));
 	ground->shader = mountainShader.get();
-	ground->scale = glm::vec3(0.4f, 1.0f, 0.4f);		// the grid is 600 long, the island 240
 
 	Node* sun = addObject(environment, "Sun", "sphere", "", lightPos);
 	sun->shader = lightShader.get();
@@ -176,11 +174,11 @@ void buildCamp()
 	for (const Placement& p : OBJECTS)
 		addOnGround(buildings, p.name, p);
 
-	Node* dock = addObject(buildings, "Dock", "dock", "camp", glm::vec3(0.0f, WATER_OBJECTS_Y, 49.0f), 0.0f, WHOLE_MODEL);
+	Node* dock = addObject(buildings, "Dock", "dock", "camp", glm::vec3(0.0f, WATER_OBJECTS_Y, 49.0f), 0.0f, SOLID);
 	for (int i = 0; i < 5; i++)
 		for (float x : { -2.0f, 2.0f })
-			addObject(dock, "Post", "dock_post", "camp", glm::vec3(x, 0.0f, 8.4f - 3.6f * i), 0.0f, TRUNK);
-	addObject(buildings, "Boat", "boat", "camp", glm::vec3(4.5f, WATER_LEVEL - 0.1f, 50.0f), 80.0f, WHOLE_MODEL);
+			addObject(dock, "Post", "dock_post", "camp", glm::vec3(x, 0.0f, 8.4f - 3.6f * i), 0.0f, SOLID);
+	addObject(buildings, "Boat", "boat", "camp", glm::vec3(4.5f, WATER_LEVEL - 0.1f, 50.0f), 80.0f, MOVING);
 
 	Node* fire = addObject(buildings->find("Campfire"), "Flame", "flame", "", glm::vec3(0.0f, 0.2f, 0.0f));
 	fire->shader = flameShader.get();
@@ -194,7 +192,7 @@ void buildCamp()
 	Node* platforms = environment->addChild("Platforms");
 	for (const glm::vec3& p : PLATFORMS)
 	{
-		Node* platform = addObject(platforms, "Platform", "platform", "camp", glm::vec3(p.x, WATER_OBJECTS_Y, p.y), 0.0f, WHOLE_MODEL);
+		Node* platform = addObject(platforms, "Platform", "platform", "camp", glm::vec3(p.x, WATER_OBJECTS_Y, p.y), 0.0f, SOLID);
 		platform->scale = glm::vec3(p.z, 1.0f, p.z);
 	}
 
@@ -207,7 +205,7 @@ void buildCamp()
 
 	// The door of Chef's cabin turns around its left side. The key appears after the third flag
 	Node* cabin = buildings->find("Cabin_Chef");
-	addObject(cabin, "Door", "cabin_door", "camp", glm::vec3(-0.67f, 0.05f, 3.24f));
+	addObject(cabin, "Door", "cabin_door", "camp", glm::vec3(-0.67f, 0.05f, 3.24f), 0.0f, MOVING);
 	Node* key = addObject(items, ITEMS[KEY].name, ITEMS[KEY].file, ITEMS[KEY].textures, glm::vec3(-6.5f, getTerrainHeight(-6.5f, 2.5f) + 1.1f, 2.5f));
 	key->shader = itemShader.get();
 	key->visible = false;
@@ -222,10 +220,9 @@ void buildCamp()
 	Node* chris = environment->addChild("Chris");
 	chris->position = glm::vec3(3.2f, getTerrainHeight(3.2f, 38.0f), 38.0f);
 	chris->rotation.y = -20.0f;
-	buildCharacter(chris, "chris", "hair_chris");
-	chris->find("Body")->solid = TRUNK;
+	buildCharacter(chris, "chris", "hair_chris", SOLID);
 	chris->find("RightArm")->rotation.x = -125.0f;
-	Node* megaphone = addObject(chris->find("RightArm"), "Megaphone", "megaphone", "camp", glm::vec3(0.05f, -0.55f, 0.1f));
+	Node* megaphone = addObject(chris->find("RightArm"), "Megaphone", "megaphone", "camp", glm::vec3(0.05f, -0.55f, 0.1f), 0.0f, SOLID);
 	megaphone->rotation.x = 125.0f;
 
 	Node* surface = addObject(water, "Sea", "plane", "", glm::vec3(0.0f, WATER_LEVEL, 0.0f));

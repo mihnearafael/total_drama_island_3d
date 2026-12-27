@@ -8,7 +8,6 @@
 #include "../Scene/scene.hpp"
 #include "../Scene/terrain.hpp"
 
-static const float ROPE_LENGTH = 3.6f;
 static const float SWING_ANGLE = 62.0f;		// degrees
 static const float SWING_SPEED = 1.7f;		// radians in a second
 static const float SPIN_SPEED = 70.0f;		// degrees in a second
@@ -37,65 +36,54 @@ void createTraps()
 	spinners.clear();
 
 	for (const glm::vec3& s : SPIKES)
-		spikes.push_back(addObject(enemies, "Spikes", "spikes", "camp", glm::vec3(s.x, getTerrainHeight(s.x, s.y), s.y), s.z));
+		spikes.push_back(addObject(enemies, "Spikes", "spikes", "camp", glm::vec3(s.x, getTerrainHeight(s.x, s.y), s.y), s.z, SOLID));
 
 	for (const glm::vec2& b : BALLS)
 	{
 		glm::vec3 place(b.x, getTerrainHeight(b.x, b.y), b.y);
-		Node* beam = addObject(environment, "Gallows", "gallows_beam", "camp", place, 0.0f, WHOLE_MODEL);
+		Node* beam = addObject(environment, "Gallows", "gallows_beam", "camp", place, 0.0f, SOLID);
 		for (float x : { -3.1f, 3.1f })
-			addObject(beam, "Post", "gallows_post", "camp", glm::vec3(x, 0.0f, 0.0f), 0.0f, TRUNK);
+			addObject(beam, "Post", "gallows_post", "camp", glm::vec3(x, 0.0f, 0.0f), 0.0f, SOLID);
 
 		// The rope turns around its upper end, so the ball at its lower end swings
-		balls.push_back(addObject(enemies, "WreckingBall", "wrecking_ball", "camp", place + glm::vec3(0.0f, 4.9f, 0.0f)));
+		balls.push_back(addObject(enemies, "WreckingBall", "wrecking_ball", "camp", place + glm::vec3(0.0f, 4.9f, 0.0f), 0.0f, MOVING));
 	}
 
-	spinners.push_back(addObject(enemies, "Spinner", "spinner", "camp", SPINNER, 0.0f, TRUNK));
+	spinners.push_back(addObject(enemies, "Spinner", "spinner", "camp", SPINNER, 0.0f, MOVING));
 }
 
-// Hurts the player if one point of a moving trap touches them. before and now = the matrix of the trap in two steps
-static void checkPoint(const glm::mat4& before, const glm::mat4& now, glm::vec3 point, float radius, float dt)
+// Hurts the player if they touch a trap. before = the matrix of the trap one step earlier.
+// Like in the 2D game: walking into spikes is a small hit, falling on them is a hard one
+static void checkTrap(const Node& trap, const glm::mat4& before, float dt)
 {
-	glm::vec3 oldPlace = glm::vec3(before * glm::vec4(point, 1.0f));
-	glm::vec3 place = glm::vec3(now * glm::vec4(point, 1.0f));
-	Box box = { place - glm::vec3(radius), place + glm::vec3(radius), false };
+	glm::vec3 place;
+	if (player.invulnerableTime > 0.0f || !touchesObject(player.node->position, trap, place))
+		return;
 
-	if (player.invulnerableTime <= 0.0f && overlaps(box, getBodyBox(player.node->position)))
-	{
-		glm::vec3 velocity = (place - oldPlace) / dt;
-		hurtPlayer(getDamage(glm::length(velocity - player.velocity)));
-	}
-}
-
-// Like in the 2D game: walking through spikes is a small hit, falling on them is a hard one
-static void checkSpikes(const Node& node)
-{
-	glm::vec3 half = node.rotation.y == 0.0f ? glm::vec3(1.4f, 0.0f, 0.4f) : glm::vec3(0.4f, 0.0f, 1.4f);
-	Box box = { node.position - half, node.position + half + glm::vec3(0.0f, 0.42f, 0.0f), false };
-
-	if (player.invulnerableTime <= 0.0f && overlaps(box, getBodyBox(player.node->position)))
-		hurtPlayer(getDamage(glm::length(player.impactVelocity)));
+	// Where was this point of the trap one step earlier? The way between the two places gives its velocity
+	glm::vec3 oldPlace = glm::vec3(before * glm::inverse(trap.getWorldMatrix()) * glm::vec4(place, 1.0f));
+	glm::vec3 velocity = (place - oldPlace) / dt;
+	hurtPlayer(getDamage(glm::length(velocity - player.impactVelocity)));
 }
 
 void updateTraps(float dt)
 {
-	for (Node* node : spikes)
-		checkSpikes(*node);
-
 	float time = (float)gameTime * getDifficulty();
+
+	for (Node* node : spikes)
+		checkTrap(*node, node->getWorldMatrix(), dt);
 
 	for (size_t i = 0; i < balls.size(); i++)
 	{
 		glm::mat4 before = balls[i]->getWorldMatrix();
 		balls[i]->rotation.z = SWING_ANGLE * std::sin(SWING_SPEED * time + 1.5f * i);
-		checkPoint(before, balls[i]->getWorldMatrix(), glm::vec3(0.0f, -ROPE_LENGTH, 0.0f), 0.5f, dt);
+		checkTrap(*balls[i], before, dt);
 	}
 
 	for (Node* spinner : spinners)
 	{
 		glm::mat4 before = spinner->getWorldMatrix();
 		spinner->rotation.y = std::fmod(SPIN_SPEED * time, 360.0f);
-		for (float x : { -2.5f, -1.8f, -1.1f, 1.1f, 1.8f, 2.5f })
-			checkPoint(before, spinner->getWorldMatrix(), glm::vec3(x, 0.55f, 0.0f), 0.2f, dt);
+		checkTrap(*spinner, before, dt);
 	}
 }

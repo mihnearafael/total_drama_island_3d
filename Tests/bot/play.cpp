@@ -12,6 +12,7 @@
 #include "Physics/physics.hpp"
 #include "Player/player.hpp"
 #include "Tasks/tasks.hpp"
+#include "world.hpp"
 
 double frameTime = 1.0 / 60.0;
 bool taskWasChanged = false;
@@ -31,8 +32,63 @@ static void checkNodes(const Node& node)
 	}
 }
 
+// Where the feet were: exactly on the surface below, held by the tip of a foot, or between things that hold the body
+long onSurface = 0, onFoot = 0, wedged = 0;
+bool playerWasMoved = false;
+
+static void checkBody(glm::vec3 p)
+{
+	static glm::vec3 old(0);
+	std::string where = " at " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.z);
+
+	// Not inside of anything, and no way through a wall. Long frames are left out: there the way is not a straight line
+	static bool wasFree = true;
+	float overlap = overlapAt(p);
+	if (wasFree && !playerWasMoved) check(overlap < 0.021f, "the player is " + std::to_string(overlap) + " inside an obstacle" + where);
+	wasFree = overlap < 0.021f;
+	if (!playerWasMoved && glm::distance(old, p) < 0.5f)
+		for (float height : { 0.7f, 1.05f, 1.4f })
+			if (goesThrough(old + glm::vec3(0, height, 0), p + glm::vec3(0, height, 0))) check(false, "the player went through something" + where);
+	old = p;
+	playerWasMoved = false;
+
+	// Nobody floats: whoever stands has the feet exactly on a surface
+	if (player.onGround && gameState == PLAYING)
+	{
+		float below = surfaceAt(p, 0.02f);
+		if (std::abs(p.y - below) < 0.01f) onSurface++;
+		else
+		{
+			bool held = false;
+			for (int i = 0; i < 16; i++)
+			{
+				glm::vec3 foot = p + 0.151f * glm::vec3(std::cos(i * 0.3927f), 0, std::sin(i * 0.3927f));
+				if (std::abs(p.y - surfaceAt(foot, 0.02f)) < 0.02f) held = true;
+			}
+			if (held) onFoot++;
+			else
+			{
+				// Then something must touch the body
+				float space = 1;
+				for (float height : { 0.7f, 1.05f, 1.4f }) space = std::min(space, spaceAround(p + glm::vec3(0, height, 0), 1));
+				wedged++;
+				if (space > 0.45f) check(false, "the player floats " + std::to_string(p.y - below) + " above the surface" + where);
+			}
+		}
+	}
+
+	// The camera must see the player from outside of everything
+	check(camera.position.y > getGroundHeight(camera.position.x, camera.position.z), "the camera is under the ground");
+	float space = spaceAround(camera.position, 0.3f);
+	if (space < 0.18f) check(false, "the camera is only " + std::to_string(space) + " away from something, player" + where);
+}
+
 void checkWorld()
 {
+	static bool worldIsOld = true;
+	if (gameState == LOADING) worldIsOld = playerWasMoved = true;
+	else if (worldIsOld && scene != nullptr && player.node != nullptr && gameState != MENU) { readWorld(); worldIsOld = false; }
+
 	static int lastTask = 0, lastScene = 0;
 	static GameState lastState = MENU;
 	bool inGame = gameState != MENU && gameState != LOADING;
@@ -48,17 +104,7 @@ void checkWorld()
 		check(player.hearts <= 3.0f && player.hearts > -1.01f, "wrong number of hearts");
 		check(player.hearts > 0.0f || gameState != PLAYING, "plays without hearts");
 
-		// Inside an obstacle? A little less than the body, because it may touch them
-		Box body = getBodyBox(p);
-		body.min += glm::vec3(0.02f); body.max -= glm::vec3(0.02f);
-		for (const Box& o : obstacles)
-			if (overlaps(body, o)) check(false, "the player is inside an obstacle at " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.z));
-
-		// The camera must see the player from outside of everything
-		check(camera.position.y > getGroundHeight(camera.position.x, camera.position.z), "the camera is under the ground");
-		for (const Box& o : obstacles)
-			if (!o.invisible && glm::all(glm::greaterThan(camera.position, o.min)) && glm::all(glm::lessThan(camera.position, o.max)))
-				check(false, "the camera is inside an obstacle");
+		checkBody(p);
 
 		check(std::set<int>(inventory.begin(), inventory.end()).size() == inventory.size(), "an item is twice in the inventory");
 		check(heldItem == NO_ITEM || hasItem(heldItem), "holds an item that is not in the inventory");
@@ -94,44 +140,39 @@ void step(double seconds)
 
 static const int SIZE = 280;
 static const float CELL = 0.5f;
-static std::vector<char> freeCells;
+enum { UNKNOWN, FREE, BLOCKED };
+static std::vector<char> cellsOfScene[3];		// the same in every game, so each cell is looked at only once
 static int mapOfScene = 0;
 
 static glm::ivec2 cellOf(glm::vec3 p) { return glm::ivec2((int)std::floor(p.x / CELL) + SIZE / 2, (int)std::floor(p.z / CELL) + SIZE / 2); }
 static glm::vec3 centerOf(glm::ivec2 c) { return glm::vec3((c.x - SIZE / 2 + 0.5f) * CELL, 0, (c.y - SIZE / 2 + 0.5f) * CELL); }
 static glm::vec3 chefPlace(1000);		// the bot walks around Chef
+
+// Is there room for a body, and a little more on every side?
+static bool lookAtCell(glm::vec3 p)
+{
+	float limit = currentScene == CAMP ? 66.0f : 14.0f;
+	if (std::abs(p.x) > limit || std::abs(p.z) > limit) return false;
+	bool dock = currentScene == CAMP && std::abs(p.x) < 1.2f && p.z > 39;
+	p.y = dock ? 0.2f : getGroundHeight(p.x, p.z);
+	if (currentScene == CAMP && p.y < -0.4f) return false;
+	for (glm::vec2 side : { glm::vec2(0, 0), glm::vec2(1, 1), glm::vec2(1, -1), glm::vec2(-1, 1), glm::vec2(-1, -1) })
+		if (!isFreePlace(p + 0.15f * glm::vec3(side.x, 0, side.y))) return false;
+	return true;
+}
+
 static bool isFreeCell(int x, int z)
 {
-	return x >= 0 && z >= 0 && x < SIZE && z < SIZE && freeCells[x * SIZE + z]
-		&& (chefPlace.x > 900 || glm::distance(centerOf(glm::ivec2(x, z)), chefPlace) > 1.9f);
+	if (x < 0 || z < 0 || x >= SIZE || z >= SIZE) return false;
+	char& cell = cellsOfScene[currentScene][x * SIZE + z];
+	if (cell == UNKNOWN) cell = lookAtCell(centerOf(glm::ivec2(x, z))) ? FREE : BLOCKED;
+	return cell == FREE && (chefPlace.x > 900 || glm::distance(centerOf(glm::ivec2(x, z)), chefPlace) > 1.9f);
 }
 
 static void makeMap()
 {
-	freeCells.assign(SIZE * SIZE, 0);
 	mapOfScene = currentScene;
-	std::vector<Box> blocks;
-	for (const Box& o : obstacles) if (!o.invisible) blocks.push_back({ o.min - glm::vec3(0.15f, 0, 0.15f), o.max + glm::vec3(0.15f, 0, 0.15f), false });
-	for (auto& e : enemies->children)
-		if (e->name == "Spikes")
-		{
-			glm::vec3 half = e->rotation.y == 0 ? glm::vec3(1.6f, 1, 0.7f) : glm::vec3(0.7f, 1, 1.6f);
-			blocks.push_back({ e->position - half, e->position + half, false });
-		}
-
-	for (int x = 0; x < SIZE; x++)
-		for (int z = 0; z < SIZE; z++)
-		{
-			glm::vec3 p = centerOf(glm::ivec2(x, z));
-			float limit = currentScene == CAMP ? 66.0f : 14.0f;
-			if (std::abs(p.x) > limit || std::abs(p.z) > limit) continue;
-			p.y = getGroundHeight(p.x, p.z) + 0.05f;
-			bool ok = currentScene == KITCHEN || p.y > -0.4f || (std::abs(p.x) < 1.2f && p.z > 39);
-			if (currentScene == CAMP && std::abs(p.x) < 1.2f && p.z > 39) p.y = 0.25f;		// the dock
-			Box body = getBodyBox(p + glm::vec3(0, 0.3f, 0));
-			for (const Box& b : blocks) if (ok && overlaps(body, b)) ok = false;
-			freeCells[x * SIZE + z] = ok;
-		}
+	if (cellsOfScene[currentScene].empty()) cellsOfScene[currentScene].assign(SIZE * SIZE, UNKNOWN);
 }
 
 // Breadth-first search from the goal: every cell knows the next one on the way
@@ -335,7 +376,7 @@ static bool hop(glm::vec3 goal, double timeLimit)
 		glm::vec3 ahead = p + glm::normalize(way) * 0.55f;
 		ahead.y = p.y - 0.4f;
 		bool groundAhead = getGroundHeight(ahead.x, ahead.z) > -0.55f;
-		for (const Box& o : obstacles) if (overlaps(getBodyBox(ahead), o)) groundAhead = true;
+		groundAhead |= surfaceAt(glm::vec3(ahead.x, p.y, ahead.z), 0.1f) > p.y - 0.5f;
 
 		Node* spinner = enemies->find("Spinner");
 		float arm = armAngle(*spinner, p);

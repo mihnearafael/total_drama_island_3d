@@ -17,6 +17,8 @@ Result playGame(int camper, int firstScene, unsigned seed);
 void checkWorld();
 
 extern bool taskWasChanged;			// set by a test that jumps to another task
+extern bool playerWasMoved;			// set by a test that puts the player somewhere else
+extern long onSurface, onFoot, wedged;	// how often the feet were exactly on a surface, at an edge, or between two things
 
 // One frame, then all the rules
 void step(double seconds = 1.0 / 60.0);

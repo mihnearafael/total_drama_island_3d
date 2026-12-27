@@ -16,56 +16,55 @@ struct Furniture
 	const char* textures;
 	glm::vec3 position;
 	float turn;			// degrees around Oy
-	Solid solid;
 };
 
 static const Furniture FURNITURE[] =
 {
 	// The room
-	{ "Ground", "kitchen_floor", "kitchen_floor", glm::vec3(0.0f), 0.0f, WALK_THROUGH },
-	{ "Ceiling", "kitchen_ceiling", "kitchen_ceiling", glm::vec3(0.0f), 0.0f, WHOLE_MODEL },
-	{ "Wall_North", "wall_long", "kitchen_wall", glm::vec3(0.0f, 0.0f, -9.0f), 0.0f, WHOLE_MODEL },
-	{ "Wall_South", "wall_long", "kitchen_wall", glm::vec3(0.0f, 0.0f, 9.0f), 180.0f, WHOLE_MODEL },
-	{ "Wall_West", "wall_short", "kitchen_wall", glm::vec3(-12.0f, 0.0f, 0.0f), 90.0f, WHOLE_MODEL },
-	{ "Wall_East", "wall_short", "kitchen_wall", glm::vec3(12.0f, 0.0f, 0.0f), -90.0f, WHOLE_MODEL },
-	{ "Door", "cabin_door", "camp", glm::vec3(-0.67f, 0.0f, 8.95f), 0.0f, WALK_THROUGH },
+	{ "Ground", "kitchen_floor", "kitchen_floor", glm::vec3(0.0f), 0.0f },
+	{ "Ceiling", "kitchen_ceiling", "kitchen_ceiling", glm::vec3(0.0f), 0.0f },
+	{ "Wall_North", "wall_long", "kitchen_wall", glm::vec3(0.0f, 0.0f, -9.0f), 0.0f },
+	{ "Wall_South", "wall_long", "kitchen_wall", glm::vec3(0.0f, 0.0f, 9.0f), 180.0f },
+	{ "Wall_West", "wall_short", "kitchen_wall", glm::vec3(-12.0f, 0.0f, 0.0f), 90.0f },
+	{ "Wall_East", "wall_short", "kitchen_wall", glm::vec3(12.0f, 0.0f, 0.0f), -90.0f },
+	{ "Door", "cabin_door", "camp", glm::vec3(-0.67f, 0.0f, 8.95f), 0.0f },
 
 	// The north wall
-	{ "Fridge", "fridge", "kitchen", glm::vec3(-11.2f, 0.0f, -8.45f), 0.0f, WHOLE_MODEL },
-	{ "Counter_1", "counter", "kitchen", glm::vec3(-9.4f, 0.0f, -8.45f), 0.0f, WHOLE_MODEL },
-	{ "Counter_2", "counter", "kitchen", glm::vec3(-7.3f, 0.0f, -8.45f), 0.0f, WHOLE_MODEL },
-	{ "Stove", "stove", "kitchen", glm::vec3(-5.2f, 0.0f, -8.45f), 0.0f, WHOLE_MODEL },
-	{ "Counter_3", "counter", "kitchen", glm::vec3(-3.1f, 0.0f, -8.45f), 0.0f, WHOLE_MODEL },
-	{ "Counter_4", "counter", "kitchen", glm::vec3(-1.0f, 0.0f, -8.45f), 0.0f, WHOLE_MODEL },
-	{ "Cupboard_1", "cupboard", "kitchen", glm::vec3(6.0f, 0.0f, -8.6f), 0.0f, WHOLE_MODEL },
-	{ "Cupboard_2", "cupboard", "kitchen", glm::vec3(7.8f, 0.0f, -8.6f), 0.0f, WHOLE_MODEL },
-	{ "Shelf_1", "shelf", "kitchen", glm::vec3(-2.0f, 2.1f, -8.75f), 0.0f, WHOLE_MODEL },
-	{ "Shelf_2", "shelf", "kitchen", glm::vec3(-8.4f, 2.1f, -8.75f), 0.0f, WHOLE_MODEL },
-	{ "Window_1", "window", "kitchen", glm::vec3(2.6f, 2.6f, -8.95f), 0.0f, WALK_THROUGH },
+	{ "Fridge", "fridge", "kitchen", glm::vec3(-11.2f, 0.0f, -8.45f), 0.0f },
+	{ "Counter_1", "counter", "kitchen", glm::vec3(-9.4f, 0.0f, -8.45f), 0.0f },
+	{ "Counter_2", "counter", "kitchen", glm::vec3(-7.3f, 0.0f, -8.45f), 0.0f },
+	{ "Stove", "stove", "kitchen", glm::vec3(-5.2f, 0.0f, -8.45f), 0.0f },
+	{ "Counter_3", "counter", "kitchen", glm::vec3(-3.1f, 0.0f, -8.45f), 0.0f },
+	{ "Counter_4", "counter", "kitchen", glm::vec3(-1.0f, 0.0f, -8.45f), 0.0f },
+	{ "Cupboard_1", "cupboard", "kitchen", glm::vec3(6.0f, 0.0f, -8.6f), 0.0f },
+	{ "Cupboard_2", "cupboard", "kitchen", glm::vec3(7.8f, 0.0f, -8.6f), 0.0f },
+	{ "Shelf_1", "shelf", "kitchen", glm::vec3(-2.0f, 2.1f, -8.75f), 0.0f },
+	{ "Shelf_2", "shelf", "kitchen", glm::vec3(-8.4f, 2.1f, -8.75f), 0.0f },
+	{ "Window_1", "window", "kitchen", glm::vec3(2.6f, 2.6f, -8.95f), 0.0f },
 
 	// Two rows of counters in the middle, with the big table between them
-	{ "Table", "table", "kitchen", glm::vec3(0.0f, 0.0f, -1.5f), 0.0f, WHOLE_MODEL },
-	{ "Stool_1", "stool", "kitchen", glm::vec3(-3.0f, 0.0f, -1.5f), 0.0f, WHOLE_MODEL },
-	{ "Counter_5", "counter", "kitchen", glm::vec3(-6.5f, 0.0f, -3.1f), 90.0f, WHOLE_MODEL },
-	{ "Counter_6", "counter", "kitchen", glm::vec3(-6.5f, 0.0f, -1.0f), 90.0f, WHOLE_MODEL },
-	{ "Counter_7", "counter", "kitchen", glm::vec3(-6.5f, 0.0f, 1.1f), 90.0f, WHOLE_MODEL },
-	{ "Counter_8", "counter", "kitchen", glm::vec3(6.5f, 0.0f, -2.1f), -90.0f, WHOLE_MODEL },
-	{ "Counter_9", "counter", "kitchen", glm::vec3(6.5f, 0.0f, 0.0f), -90.0f, WHOLE_MODEL },
-	{ "Counter_10", "counter", "kitchen", glm::vec3(6.5f, 0.0f, 2.1f), -90.0f, WHOLE_MODEL },
+	{ "Table", "table", "kitchen", glm::vec3(0.0f, 0.0f, -1.5f), 0.0f },
+	{ "Stool_1", "stool", "kitchen", glm::vec3(-3.0f, 0.0f, -1.5f), 0.0f },
+	{ "Counter_5", "counter", "kitchen", glm::vec3(-6.5f, 0.0f, -3.1f), 90.0f },
+	{ "Counter_6", "counter", "kitchen", glm::vec3(-6.5f, 0.0f, -1.0f), 90.0f },
+	{ "Counter_7", "counter", "kitchen", glm::vec3(-6.5f, 0.0f, 1.1f), 90.0f },
+	{ "Counter_8", "counter", "kitchen", glm::vec3(6.5f, 0.0f, -2.1f), -90.0f },
+	{ "Counter_9", "counter", "kitchen", glm::vec3(6.5f, 0.0f, 0.0f), -90.0f },
+	{ "Counter_10", "counter", "kitchen", glm::vec3(6.5f, 0.0f, 2.1f), -90.0f },
 
 	// The other walls
-	{ "Blackboard", "blackboard", "blackboard", glm::vec3(-11.9f, 2.2f, 0.0f), 90.0f, WALK_THROUGH },
-	{ "Counter_11", "counter", "kitchen", glm::vec3(-11.4f, 0.0f, 5.0f), 90.0f, WHOLE_MODEL },
-	{ "Counter_12", "counter", "kitchen", glm::vec3(-11.4f, 0.0f, 7.1f), 90.0f, WHOLE_MODEL },
-	{ "Cupboard_3", "cupboard", "kitchen", glm::vec3(11.6f, 0.0f, -5.5f), -90.0f, WHOLE_MODEL },
-	{ "Window_2", "window", "kitchen", glm::vec3(11.95f, 2.6f, 0.0f), -90.0f, WALK_THROUGH },
-	{ "Shelf_3", "shelf", "kitchen", glm::vec3(11.75f, 1.8f, 5.0f), -90.0f, WHOLE_MODEL },
-	{ "Counter_13", "counter", "kitchen", glm::vec3(11.4f, 0.0f, 5.0f), -90.0f, WHOLE_MODEL },
-	{ "Sack_1", "sack", "kitchen", glm::vec3(10.9f, 0.0f, 8.2f), 20.0f, WHOLE_MODEL },
-	{ "Sack_2", "sack", "kitchen", glm::vec3(9.7f, 0.0f, 8.4f), 70.0f, WHOLE_MODEL },
-	{ "Barrel_Pickles", "barrel", "camp", glm::vec3(4.6f, 0.4f, 8.3f), 35.0f, WHOLE_MODEL },
-	{ "Stool_2", "stool", "kitchen", glm::vec3(-5.0f, 0.0f, 8.3f), 0.0f, WHOLE_MODEL },
-	{ "Chef_Flag", "flag", "flag_red", glm::vec3(-3.6f, 3.2f, 8.6f), 180.0f, WALK_THROUGH },
+	{ "Blackboard", "blackboard", "blackboard", glm::vec3(-11.9f, 2.2f, 0.0f), 90.0f },
+	{ "Counter_11", "counter", "kitchen", glm::vec3(-11.4f, 0.0f, 5.0f), 90.0f },
+	{ "Counter_12", "counter", "kitchen", glm::vec3(-11.4f, 0.0f, 7.1f), 90.0f },
+	{ "Cupboard_3", "cupboard", "kitchen", glm::vec3(11.6f, 0.0f, -5.5f), -90.0f },
+	{ "Window_2", "window", "kitchen", glm::vec3(11.95f, 2.6f, 0.0f), -90.0f },
+	{ "Shelf_3", "shelf", "kitchen", glm::vec3(11.75f, 1.8f, 5.0f), -90.0f },
+	{ "Counter_13", "counter", "kitchen", glm::vec3(11.4f, 0.0f, 5.0f), -90.0f },
+	{ "Sack_1", "sack", "kitchen", glm::vec3(10.9f, 0.0f, 8.2f), 20.0f },
+	{ "Sack_2", "sack", "kitchen", glm::vec3(9.7f, 0.0f, 8.4f), 70.0f },
+	{ "Barrel_Pickles", "barrel", "camp", glm::vec3(4.6f, 0.4f, 8.3f), 35.0f },
+	{ "Stool_2", "stool", "kitchen", glm::vec3(-5.0f, 0.0f, 8.3f), 0.0f },
+	{ "Chef_Flag", "flag", "flag_red", glm::vec3(-3.6f, 3.2f, 8.6f), 180.0f },
 };
 
 // The ingredients are in different corners of the kitchen
@@ -83,7 +82,7 @@ static const glm::vec3 LAMPS[] = { glm::vec3(-7.0f, 3.8f, 3.5f), glm::vec3(7.0f,
 static void addStoveFire()
 {
 	Node* stove = environment->find("Stove");
-	addObject(stove, "Pot", "pot", "kitchen", glm::vec3(0.45f, 1.05f, 0.1f), 0.0f, WHOLE_MODEL);
+	addObject(stove, "Pot", "pot", "kitchen", glm::vec3(0.45f, 1.05f, 0.1f), 0.0f, SOLID);
 
 	for (float x : { -0.6f, -0.35f })
 	{
@@ -99,7 +98,7 @@ static void addLamps()
 {
 	for (const glm::vec3& place : LAMPS)
 	{
-		Node* lamp = addObject(environment, "Lamp", "lamp", "kitchen", place, 0.0f, WHOLE_MODEL);
+		Node* lamp = addObject(environment, "Lamp", "lamp", "kitchen", place, 0.0f, MOVING);
 		Node* bulb = addObject(lamp, "Bulb", "sphere", "", glm::vec3(0.0f, 0.02f, 0.0f));
 		bulb->shader = lightShader.get();
 		bulb->scale = glm::vec3(0.007f);
@@ -116,8 +115,12 @@ static void addLamps()
 void buildKitchen()
 {
 	for (const Furniture& f : FURNITURE)
-		addObject(environment, f.name, f.file, f.textures, f.position, f.turn, f.solid);
-	environment->find("Chef_Flag")->shader = flagShader.get();
+		addObject(environment, f.name, f.file, f.textures, f.position, f.turn, SOLID);
+
+	// Nobody bumps into a cloth
+	Node* flag = environment->find("Chef_Flag");
+	flag->shader = flagShader.get();
+	flag->solid = WALK_THROUGH;
 
 	addStoveFire();
 	addLamps();

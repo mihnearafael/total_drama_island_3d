@@ -75,15 +75,13 @@ static void addBarrel(const Track& track, float lane)
 // Running towards a barrel hurts more than being caught from behind
 static void checkHit(Node& barrel, glm::vec3 velocity)
 {
-	glm::vec3 half(BARREL_RADIUS * 0.8f);
-	Box box = { barrel.position - half, barrel.position + half, false };
+	glm::vec3 place;
+	if (player.invulnerableTime > 0.0f || !touchesObject(player.node->position, barrel, place))
+		return;
 
-	if (player.invulnerableTime <= 0.0f && overlaps(box, getBodyBox(player.node->position)))
-	{
-		glm::vec3 difference = velocity - player.velocity;
-		hurtPlayer(getDamage(glm::length(glm::vec2(difference.x, difference.z))));
-		barrel.visible = false;
-	}
+	glm::vec3 difference = velocity - player.velocity;
+	hurtPlayer(getDamage(glm::length(glm::vec2(difference.x, difference.z))));
+	barrel.visible = false;
 }
 
 // Lab 5: complex animation, the barrel moves forward and turns around its own axis at the same time

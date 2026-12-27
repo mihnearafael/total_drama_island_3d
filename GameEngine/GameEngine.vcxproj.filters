@@ -101,7 +101,13 @@
     <ClCompile Include="Source\Model\mesh.cpp">
       <Filter>Source\Model</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Physics\octree.cpp">
+      <Filter>Source\Physics</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Physics\physics.cpp">
+      <Filter>Source\Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Physics\triangle.cpp">
       <Filter>Source\Physics</Filter>
     </ClCompile>
     <ClCompile Include="Source\Player\followCamera.cpp">
@@ -208,7 +214,13 @@
     <ClInclude Include="Source\Model\vertex.hpp">
       <Filter>Source\Model</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Physics\octree.hpp">
+      <Filter>Source\Physics</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Physics\physics.hpp">
+      <Filter>Source\Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Physics\triangle.hpp">
       <Filter>Source\Physics</Filter>
     </ClInclude>
     <ClInclude Include="Source\Player\followCamera.hpp">

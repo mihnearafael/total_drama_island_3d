@@ -10,6 +10,7 @@
 #include "Items/pickups.hpp"
 #include "Player/player.hpp"
 #include "Tasks/tasks.hpp"
+#include "world.hpp"
 
 static const int KEYS[] = { GLFW_KEY_W, GLFW_KEY_W, GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D, GLFW_KEY_SPACE, GLFW_KEY_SPACE, GLFW_KEY_E, GLFW_KEY_E, GLFW_KEY_I,
 	GLFW_KEY_LEFT, GLFW_KEY_RIGHT, GLFW_KEY_UP, GLFW_KEY_DOWN, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_ENTER, GLFW_KEY_ESCAPE, GLFW_KEY_F5,
@@ -52,11 +53,11 @@ static void visit(std::mt19937& random)
 	p.y = getGroundHeight(p.x, p.z) + 0.01f;
 	if (currentScene == CAMP && p.y < -0.5f)
 	{
-		p.y = 0.22f;		// on the dock or on a platform, if there is one
-		Box under = getBodyBox(p - glm::vec3(0, 0.1f, 0));
-		if (std::none_of(obstacles.begin(), obstacles.end(), [&](const Box& o) { return overlaps(under, o); })) return;
+		p.y = surfaceAt(glm::vec3(p.x, 0.5f, p.z), 0) + 0.01f;		// on the dock or on a platform, if there is one
+		if (p.y < -0.5f) return;
 	}
-	for (const Box& o : obstacles) if (overlaps(getBodyBox(p), o)) return;
+	if (!isFreePlace(p)) return;
+	playerWasMoved = true;
 	player.node->position = p;
 	player.velocity = glm::vec3(0);
 }
@@ -117,8 +118,8 @@ void runMonkey(unsigned firstSeed, int count, int framesPerRun)
 					glm::vec3 t = target->getWorldPosition() + glm::vec3(0.8f, 0, 0.8f);
 					if (currentTask == TASK_CABIN || currentTask == TASK_RECIPE) t.z += 1.2f;
 					t.y = std::max(getGroundHeight(t.x, t.z), 0.21f) + 0.01f;
-					bool isFree = std::none_of(obstacles.begin(), obstacles.end(), [&](const Box& o) { return overlaps(getBodyBox(t), o); });
-					if (isFree) player.node->position = t;
+					bool isFree = isFreePlace(t);
+					if (isFree) { player.node->position = t; playerWasMoved = true; }
 					if (isFree) for (int k = 0; k < 6 && gameState == PLAYING; k++) { key(GLFW_KEY_E, false); tap(GLFW_KEY_E); checkWorld(); }
 					before = gameState;
 				}
@@ -160,5 +161,5 @@ void runMonkey(unsigned firstSeed, int count, int framesPerRun)
 	}
 	std::cout << "seed " << firstSeed << " to " << firstSeed + count - 1 << ": " << (long)count * framesPerRun << " frames; in each state:";
 	for (long s : states) std::cout << " " << s;
-	std::cout << "; won " << wins << ", lost " << losses << ", saves " << saves << ", loads " << loads << ", failures " << failures << std::endl;
+	std::cout << "; won " << wins << ", lost " << losses << ", saves " << saves << ", loads " << loads << "; feet on a surface " << onSurface << ", at an edge " << onFoot << ", held " << wedged << "; failures " << failures << std::endl;
 }

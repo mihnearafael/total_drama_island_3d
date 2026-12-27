@@ -71,8 +71,8 @@ void main()
 	float cone = smoothstep(0.85f, 0.95f, cosAngle);
 	light += phong(normal, viewDir, spotPosition, spotColor) * cone * attenuation(distance(spotPosition, fragPos));
 
-	// A round shadow under the player shows where the jump will end
-	if (fragPos.y < playerPos.y + 0.05f && distance(fragPos.xz, playerPos.xz) < 0.4f)
+	// A round shadow under the player shows where the jump will end. It lies only on surfaces that face up, also on slopes
+	if (normal.y > 0.5f && fragPos.y < playerPos.y + 0.4f && distance(fragPos.xz, playerPos.xz) < 0.4f)
 		light *= 0.55f;
 
 	// Lab 7: textures mixed together. Only the mountains use more than the first one

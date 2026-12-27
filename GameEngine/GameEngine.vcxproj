@@ -22,7 +22,9 @@
     <ClCompile Include="Source\Items\pickups.cpp" />
     <ClCompile Include="Source\main.cpp" />
     <ClCompile Include="Source\Model\mesh.cpp" />
+    <ClCompile Include="Source\Physics\octree.cpp" />
     <ClCompile Include="Source\Physics\physics.cpp" />
+    <ClCompile Include="Source\Physics\triangle.cpp" />
     <ClCompile Include="Source\Player\followCamera.cpp" />
     <ClCompile Include="Source\Player\player.cpp" />
     <ClCompile Include="Source\Save\save.cpp" />
@@ -76,7 +78,9 @@
     <ClInclude Include="Source\Model\mesh.hpp" />
     <ClInclude Include="Source\Model\objLoader.hpp" />
     <ClInclude Include="Source\Model\vertex.hpp" />
+    <ClInclude Include="Source\Physics\octree.hpp" />
     <ClInclude Include="Source\Physics\physics.hpp" />
+    <ClInclude Include="Source\Physics\triangle.hpp" />
     <ClInclude Include="Source\Player\followCamera.hpp" />
     <ClInclude Include="Source\Player\player.hpp" />
     <ClInclude Include="Source\Save\save.hpp" />
