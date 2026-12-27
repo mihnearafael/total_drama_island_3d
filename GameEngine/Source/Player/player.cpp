@@ -13,6 +13,7 @@
 #include "../Scene/terrain.hpp"
 #include "../Scene/trails.hpp"
 #include "../Tasks/tasks.hpp"
+#include "followCamera.hpp"
 
 // The numbers of the 2D game, 5 times larger
 static const float RUN_SPEED = 4.5f;
@@ -109,6 +110,8 @@ void throwPlayer(glm::vec3 start)
 {
 	player.flightTime = FLIGHT_TIME;
 	player.flightStart = start;
+	player.node->rotation.y = glm::degrees(std::atan2(CAMP_CENTER.x - start.x, CAMP_CENTER.z - start.z));
+	resetCamera(player.node->rotation.y);		// they look where the flight goes
 	player.velocity = glm::vec3(0.0f);
 }
 

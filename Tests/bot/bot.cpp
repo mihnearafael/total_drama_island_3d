@@ -2,6 +2,7 @@
 #include "driver.hpp"
 #include "pilot.hpp"
 #include "play.hpp"
+#include "Scene/trails.hpp"
 #include "Items/pickups.hpp"
 #include "Items/inventory.hpp"
 #include "Player/player.hpp"
@@ -50,6 +51,12 @@ static void runScript()
 		else if (command == "time") { in >> x; gameTime = x; }
 		else if (command == "eye") { in >> x >> y >> z >> a >> b; camera = Camera(glm::vec3(x, y, z), fromAngles(a, b), glm::vec3(0, 1, 0)); }
 		else if (command == "player") { in >> x >> z >> a; if (!(in >> y)) y = getGroundHeight(x, z) + 0.01f; player.node->position = glm::vec3(x, y, z); player.velocity = glm::vec3(0); player.safePosition = player.node->position; player.node->rotation.y = a; resetCamera(a); }
+		else if (command == "trail")		// the player at a place of a trail, looking to its end
+		{
+			int trail; in >> trail >> a >> b;
+			player.node->position = getTrailPlace(trail, a, b) + glm::vec3(0, 0.01f, 0); player.velocity = glm::vec3(0); player.safePosition = player.node->position;
+			player.node->rotation.y = getTrailTurn(trail) + 180; resetCamera(player.node->rotation.y); player.invulnerableTime = 0; player.hearts = 3;
+		}
 		else if (command == "where") { glm::vec3 p = player.node->position; std::cout << "player " << p.x << " " << p.y << " " << p.z << " hearts " << player.hearts << " ground " << player.onGround << " turn " << player.node->rotation.y << std::endl; }
 		else if (command == "free") gameState = (GameState)99;		// only the scene, without windows and without the follow camera
 		else if (command == "play") gameState = PLAYING;

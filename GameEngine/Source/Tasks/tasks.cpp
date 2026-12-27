@@ -9,6 +9,7 @@
 #include "../Player/player.hpp"
 #include "../Save/save.hpp"
 #include "../Scene/scene.hpp"
+#include "../Scene/trails.hpp"
 
 // The effects of the tasks only work near these distances
 static const float FLAG_DISTANCE = 1.25f;		// to take a flag by touching it, like in the 2D game
@@ -171,13 +172,13 @@ std::string getHint()
 {
 	int item = getItemInReach();
 	if (item != NO_ITEM)
-		return std::string("E: take the ") + ITEMS[item].name;
+		return std::string("E: take ") + ITEMS[item].name;
 	if (getCatapultInReach() != nullptr)
 		return "E: let the catapult throw you back to the camp";
 	if (isAtDoor() && hasItem(KEY))
 		return heldItem == KEY ? "E: use the key" : "Open the inventory (I) and use the key";
 	if (isAtTable() && heldItem >= FIRST_INGREDIENT && heldItem <= LAST_INGREDIENT)
-		return std::string("E: put the ") + ITEMS[heldItem].name + " on the table. I: choose another one";
+		return std::string("E: put ") + ITEMS[heldItem].name + " on the table. I: choose another one";
 	if (isAtTable())
 		return "Open the inventory (I) and use the right ingredient";
 	if (isAtClosedGate())
@@ -185,8 +186,19 @@ std::string getHint()
 	return "";
 }
 
+// In the camp, or in the woods behind the high walls. The platforms of the lagoon have no walls
+static bool isOutsideTrial()
+{
+	glm::vec3 place = player.node->position;
+	bool isInCamp = std::abs(place.x) < 18.0f && place.z > -14.0f;
+	return isInCamp || (currentTask != TASK_BLUE_FLAG && getTrailDistance(glm::vec2(place.x, place.z)) > 9.0f);
+}
+
 Node* getTaskTarget()
 {
+	// The flags are behind high walls, so outside the arrow shows the gate
+	if (currentTask <= TASK_GOLDEN_FLAG && isOutsideTrial())
+		return scene->find("Gate " + std::to_string(currentTask + 1));
 	if (currentTask <= TASK_GOLDEN_FLAG)
 		return scene->find(ITEMS[currentTask].name);		// the first three items are the three flags
 	if (currentTask == TASK_CABIN)

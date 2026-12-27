@@ -64,6 +64,10 @@ static bool isInView(const Node& node, const glm::mat4& matrix)
 	if (distance > FOG_END + radius || distance > SMALLEST * radius)
 		return false;
 
+	// A trap that the player has passed would hide the whole picture when it is right in front of the camera
+	if (node.name == "Part" && distance + 2.0f < glm::distance(camera.position, player.node->position))
+		return false;
+
 	// The picture fits in a cone. The dot product is how far the object is in the direction of the camera, Pythagoras gives how far it is beside it
 	float ahead = glm::dot(way, camera.viewDirection);
 	float beside = std::sqrt(std::max(0.0f, distance * distance - ahead * ahead));

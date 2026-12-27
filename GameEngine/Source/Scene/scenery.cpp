@@ -10,6 +10,7 @@
 
 static const float SNOW_LEVEL = 12.0f;		// the vertex shader of the mountains paints snow around this height
 static const float ISLAND_RADIUS = 260.0f;
+static const float FREE_SPACE = 9.0f;		// between two solid things. In a narrow gap between them a player could get stuck
 
 // ---------- what grows where
 
@@ -70,6 +71,17 @@ static Region getRegion(float x, float z)
 	return x < -35.0f ? AUTUMN_FOREST : GREEN_FOREST;
 }
 
+// Is there already something solid close to this place?
+static bool isCrowded(float x, float z)
+{
+	for (const char* group : { "Landmarks", "Plants" })
+		for (const std::unique_ptr<Node>& node : environment->find(group)->children)
+			if (node->solid == SOLID && glm::distance(glm::vec2(x, z), glm::vec2(node->position.x, node->position.z)) < FREE_SPACE)
+				return true;
+
+	return false;
+}
+
 // Plants in a spiral around the camp. The golden angle (137.5 degrees) spreads them evenly, like the seeds of a sunflower
 static void addPlants(Node* parent, const Plant& plant, float startAngle)
 {
@@ -80,7 +92,7 @@ static void addPlants(Node* parent, const Plant& plant, float startAngle)
 		float x = radius * std::cos(angle);
 		float z = radius * std::sin(angle);
 
-		if (getRegion(x, z) == plant.region && getTrailDistance(glm::vec2(x, z)) > plant.space)
+		if (getRegion(x, z) == plant.region && getTrailDistance(glm::vec2(x, z)) > plant.space && (plant.solid != SOLID || !isCrowded(x, z)))
 		{
 			float height = getTerrainHeight(x, z);
 			if (std::string(plant.file) == "lily_pads")
@@ -210,6 +222,10 @@ static const Traveller TRAVELLERS[] =
 
 void buildScenery()
 {
+	Node* landmarks = environment->addChild("Landmarks");
+	for (const Landmark& l : LANDMARKS)
+		addObject(landmarks, l.file, l.file, l.textures, glm::vec3(l.x, getTerrainHeight(l.x, l.z) + l.height, l.z), l.turn, SOLID)->scale = glm::vec3(l.size);
+
 	Node* plants = environment->addChild("Plants");
 	float startAngle = 0.0f;
 	for (const Plant& plant : PLANTS)
@@ -218,17 +234,14 @@ void buildScenery()
 		startAngle += 50.0f;
 	}
 
-	Node* landmarks = environment->addChild("Landmarks");
-	for (const Landmark& l : LANDMARKS)
-		addObject(landmarks, l.file, l.file, l.textures, glm::vec3(l.x, getTerrainHeight(l.x, l.z) + l.height, l.z), l.turn, SOLID)->scale = glm::vec3(l.size);
-
 	Node* decorations = environment->addChild("Decorations");
 	for (int trail = ALLEY_1; trail <= MOUNTAIN_3; trail++)
 		decorateTrail(decorations, trail, 78.0f);
 	decorateTrail(decorations, LAGOON_PATH, 14.0f);
+	int number = 0;
 	for (const Gate& gate : GATES)
 	{
-		Node* posts = addOnTrail(decorations, "Gate", "gate", gate.trail, 0.5f, 0.0f);
+		Node* posts = addOnTrail(decorations, "Gate " + std::to_string(++number), "gate", gate.trail, 0.5f, 0.0f);
 		addObject(posts, "Board", "gate_board", gate.sign, glm::vec3(0.0f, 5.6f, 0.0f));
 		if (gate.bars != nullptr)
 			addObject(posts, gate.bars, "gate_bars", getTrailTextures(gate.trail), glm::vec3(0.0f), 0.0f, MOVING);

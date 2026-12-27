@@ -34,3 +34,4 @@ void step(double seconds = 1.0 / 60.0);
 bool walkTo(glm::vec3 goal, float closeEnough, double timeLimit);
 
 extern double frameTime;		// used by the bot for every frame, so the same game can be played at 20 or 240 FPS
+void disturb();				// CHAOS=1: pauses, loads, resizes and freezes while the bot plays

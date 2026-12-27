@@ -70,5 +70,5 @@ void updateCamera()
 	camera.position = head - camera.viewDirection * distance;
 
 	// Too close: the player is hidden, otherwise we would see it from the inside
-	player.node->visible = distance > 1.0f;
+	player.node->visible = distance > 1.5f;
 }

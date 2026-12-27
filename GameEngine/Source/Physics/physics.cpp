@@ -104,6 +104,10 @@ static bool pushAway(glm::vec3& position, const Triangle& triangle)
 		if (glm::length(difference) >= BODY_RADIUS || sideways < 0.0001f)
 			continue;
 
+		// Something flat that just touches the top of the ball does not push it to the side
+		if (-difference.y > BODY_RADIUS - SMALL_OVERLAP)
+			continue;
+
 		// Pythagoras: if the closest point is this much higher or lower than the center, the ball needs less space sideways
 		float needed = std::sqrt(BODY_RADIUS * BODY_RADIUS - difference.y * difference.y) + 0.0001f;
 		position.x += difference.x / sideways * (needed - sideways);
@@ -224,15 +228,25 @@ void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt
 	velocity.y = glm::max(velocity.y + GRAVITY * dt, MAX_FALL_SPEED);
 	glm::vec3 way = velocity * dt;
 
-	// If there is no room for the whole way, go only up or down
 	if (goTo(position + way, position, velocity, onGround, triangles, triangles))
 		return;
+
+	// In a narrow place every push leads into the next wall, but the straight way can be free. Not next to things that move, because
+	// goTo() alone does not stop the body there
+	const std::vector<Triangle> noPush;
+	bool isNearMovingThing = triangles.size() > stillTriangles.size();
+	if (!isNearMovingThing && goTo(position + way, position, velocity, onGround, noPush, triangles))
+		return;
+
+	// If there is no room for the whole way, go only up or down
 	glm::vec3 below = position + glm::vec3(0.0f, way.y, 0.0f);
 	if (goTo(below, position, velocity, onGround, triangles, triangles))
 		return;
 
 	// Something that moves presses the body against something still. It cannot hold the body in the air
 	if (goTo(below, position, velocity, onGround, stillTriangles, triangles))
+		return;
+	if (goTo(below, position, velocity, onGround, noPush, triangles))
 		return;
 
 	// No room there either, so the things around hold the body. It can still jump

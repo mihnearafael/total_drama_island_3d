@@ -23,7 +23,7 @@ The 118 rows of `REQUIREMENTS.md` come on top of this list and always win if som
 - Code close to the labs, short functions, one comment line above each, the lab named where it comes from, math explained in one sentence.
 - Only C++, shaders, project files, art and `.md` files in the repo. No Python, no scripts of our own.
 - Only Gwen and Duncan. The 2D part, the old 3D version, the labs and the original baseline are never changed.
-- Commits only on the local branch `game-3d`, never pushed. Test code, `NOTES.md` and `REQUIREMENTS.md` stay outside the submission.
+- Commits on the branch `game-3d`. It was pushed to GitHub on 27 December, because the whole team needs it. Test code, `NOTES.md` and `REQUIREMENTS.md` stay outside the submission.
 - Extras are welcome if they are cool and need little code: sprint, double jump, marshmallows and rank, hearts, idol, moving traps, random recipe.
 
 **The game**
@@ -36,7 +36,11 @@ The 118 rows of `REQUIREMENTS.md` come on top of this list and always win if som
 - [x] Each of the three trials has its own colors and designs of the traps: wood, sea, ice; the house has kitchen tools
 - [x] Many decorations, so that the big island looks amazing (also R84: 2 points for good looks): `Scene/scenery`
 - [x] Bigger house for Chef (six rooms), longer list of ingredients (ten), more obstacles there (seven kinds of traps)
-- [~] The levels make sense, are challenging but fair, and fun: bots with 5% mistakes win every trial; the team decides about the fun
+- [x] E takes the flag (from 3.5 m) and works at the catapult (from 6 m), touching the flag still works
+- [x] The gates of the lagoon and of the mountain stay closed until it is their turn, with a hint in front of them
+- [x] Menu in the style of the game: the camp in the evening, the logo of the poster, picture cards for the campers, wooden planks as buttons
+- [x] Fewer details on the map: no falling leaves, snow or fireflies, fewer plants and decorations
+- [x] The levels make sense, are challenging but fair, and fun: bots with 5% mistakes win every trial, and the team played it and said that it is good
 
 **Tests (Step 3 of the first message)**
 
@@ -72,7 +76,7 @@ The 118 rows of `REQUIREMENTS.md` come on top of this list and always win if som
 - Extras of the newer README are in if they are cool and cheap: sprint, double jump, marshmallows and a final rank, heart pickups, the immunity idol, moving traps, rafts, random recipe order.
 - Falling into water costs a full heart, Chef's touch half a heart.
 - The engine changes B1 to B9 are allowed, in our copy.
-- One commit per finished step, on the local branch `game-3d`. Nothing is pushed.
+- One commit per finished step, on the branch `game-3d`. Pushed on 27 December, when the team asked for it.
 - AI help with code: the team decided yes. v2 only says that AI is allowed for art (R28); it has no sentence against AI for code.
 
 ## 2. Where everything is
@@ -337,7 +341,7 @@ Our files in `GameEngine/Source` (same style as the engine: tabs, camelCase, sho
 | `Scene/terrain` | The height of the island: wave formula, the trails are flat |
 | `Scene/trails` | Where the trials go, their walls, torches, checkpoints and catapults |
 | `Scene/platforms` | Platforms, logs and rafts on the lagoon |
-| `Scene/camp`, `Scene/scenery` | The camp; plants, landmarks, animals, clouds and weather |
+| `Scene/camp`, `Scene/scenery` | The camp; plants, landmarks, animals, clouds, the gates of the trials |
 | `Scene/kitchen` | Chef's house: six rooms, furniture, ingredients, lamps |
 | `Scene/character` | A person made of parts, the walk |
 | `Physics/triangle`, `Physics/octree`, `Physics/physics` | Exact collisions with the triangles of the models |
@@ -370,7 +374,7 @@ Every length and speed of the 2D game times 5. Times stay the same. So every hit
 | First barrel | after 2 s | the same |
 | Speed of a hard hit | 1.0 | 5.0 |
 | Spike height, part that hurts | 0.12, 70% | 0.6, 70% |
-| Distance for taking a flag | 0.25 | 1.25 |
+| Distance for taking a flag | 0.25 | 1.25 by touching it, 3.5 with E |
 | Hearts, time without damage | 3, 1.5 s | the same |
 | Duncan | speed x 1.2, interval x 0.8 | the same, the traps and Chef also x 1.2 |
 
@@ -458,6 +462,9 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 | Keys during loading, dialogs or after game over | Each state reads only its own keys |
 | Falling out of the map | The island ends in water, and in the water the player loses a heart and returns to the last safe place |
 | Something that moves presses the player against a wall | It cannot hold the player: without room the body falls past it |
+| Saved game of an older version | It is refused with a message, the running game goes on |
+| Closed gate that is opened | An invisible moving object does not collide |
+| Player and Chef with something hollow between them | Chef only uses squares that he can reach |
 | Saved file of zeros after a power cut | Its checksum cannot be read, so it is refused |
 
 ## 15. Tests
@@ -482,3 +489,4 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 - Step 2: game built step by step, one commit each (`git log`).
 - Exact collisions, long trials, fourteen kinds of traps, trap designs, Chef's house with six rooms, scenery.
 - Sections 11, 12, 14 and 15 rewritten: they describe the finished game.
+- E at flags and catapults, gates, new menu, fewer details, fixes after a code review: the camera jump, blinking in flight, the flag models after loading, memory of the octree, Chef's pause.

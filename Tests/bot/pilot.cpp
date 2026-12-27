@@ -256,14 +256,20 @@ bool followWay(const Way& way, float closeEnough, double timeLimit)
 	Plan plan;
 	plan.fill({ 0, true, false });
 	Action last = { STAND, false, false };
+	glm::vec3 lastPlace = player.node->position; int blockedParts = 0;
 	while (simulatedTime < end && gameState == PLAYING && currentTask == startTask)
 	{
+		static const bool isChaos = getenv("CHAOS") != nullptr;
+		if (isChaos) { disturb(); if (gameState != PLAYING || currentTask != startTask) break; }
 		Guide guide = way();
 		if (glm::distance(flat(player.node->position), flat(guide.end)) < closeEnough && player.onGround) { stopRunning(); return true; }
 
 		plan = findPlan(plan, guide, random);
 		Action now = plan[0];
 		if ((int)(random() % 100) < mistakes) now = random() % 3 == 0 ? randomAction(random) : last;		// too late: the keys stay as they were
+		// Running against the edge of a door does not help: after 2 s try something else for a moment, like a person
+		if (glm::distance(player.node->position, lastPlace) > 0.3f || now.direction == STAND) { lastPlace = player.node->position; blockedParts = 0; }
+		else if (++blockedParts * PART > 2) { now = randomAction(random); if (blockedParts * PART > 3) blockedParts = 0; }
 		last = now;
 		for (int k = 0; k < 4; k++) press(DIRECTION_KEYS[k], usesKey(now, k));
 		press(GLFW_KEY_LEFT_SHIFT, now.sprint);
