@@ -26,5 +26,5 @@ void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt
 // The box of a body: position is the point between its feet
 Box getBodyBox(glm::vec3 position);
 
-// How far something can go in a direction before it meets an obstacle, the ground or the water
-float getFreeDistance(glm::vec3 start, glm::vec3 direction, float length);
+// How far something can go in a direction before it meets an obstacle, the ground or the water. halfSize = half of its width
+float getFreeDistance(glm::vec3 start, glm::vec3 direction, float length, float halfSize);

@@ -13,6 +13,9 @@ static std::map<std::string, int> KEYS = { { "w", GLFW_KEY_W }, { "a", GLFW_KEY_
 	{ "space", GLFW_KEY_SPACE }, { "shift", GLFW_KEY_LEFT_SHIFT }, { "enter", GLFW_KEY_ENTER }, { "esc", GLFW_KEY_ESCAPE }, { "left", GLFW_KEY_LEFT }, { "right", GLFW_KEY_RIGHT },
 	{ "up", GLFW_KEY_UP }, { "down", GLFW_KEY_DOWN }, { "f5", GLFW_KEY_F5 }, { "f9", GLFW_KEY_F9 } };
 
+void runMonkey(unsigned firstSeed, int count, int framesPerRun);
+void runRules(const std::string& name, unsigned number);
+
 static glm::vec3 fromAngles(float yaw, float pitch)
 {
 	yaw = glm::radians(yaw); pitch = glm::radians(pitch);
@@ -72,6 +75,8 @@ int runTest(int argc, char** argv)
 	std::string mode = argc > 1 ? argv[1] : "script";
 	frame();
 	if (mode == "script") runScript();
+	if (mode == "rules") runRules(argc > 2 ? argv[2] : "", argc > 3 ? atoi(argv[3]) : 1);
+	if (mode == "monkey") runMonkey(argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 4 ? atoi(argv[4]) : 20000);
 	if (mode == "play") runPlay(argc > 2 ? atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 1, argc > 4 ? atof(argv[4]) : 60);
 	return failures == 0 ? 0 : 1;
 }

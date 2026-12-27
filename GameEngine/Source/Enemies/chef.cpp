@@ -20,7 +20,8 @@ static const glm::vec3 PLACE_AT_TABLE(0.5f, 0.0f, -3.5f);	// here he waits for t
 static const int COLUMNS = 24;
 static const int ROWS = 18;
 static bool isFree[COLUMNS][ROWS];
-static int steps[COLUMNS][ROWS];		// how many squares away from the goal, -1 = cannot be reached
+static const int UNREACHED = 1000;
+static int steps[COLUMNS][ROWS];		// how many squares away from the goal
 
 float chefWaitTime = 0.0f;
 
@@ -33,11 +34,9 @@ static glm::vec3 getSquareCenter(int column, int row)
 	return glm::vec3(column - COLUMNS / 2 + 0.5f, 0.0f, row - ROWS / 2 + 0.5f);
 }
 
-static glm::ivec2 getSquare(glm::vec3 place)
+static float getGroundDistance(glm::vec3 a, glm::vec3 b)
 {
-	int column = (int)std::floor(place.x) + COLUMNS / 2;
-	int row = (int)std::floor(place.z) + ROWS / 2;
-	return glm::ivec2(glm::clamp(column, 0, COLUMNS - 1), glm::clamp(row, 0, ROWS - 1));
+	return glm::length(glm::vec2(a.x - b.x, a.z - b.z));
 }
 
 void createChef(glm::vec3 position)
@@ -83,12 +82,40 @@ static bool canStandOn(int column, int row)
 	return column >= 0 && column < COLUMNS && row >= 0 && row < ROWS && isFree[column][row];
 }
 
+// Diagonal steps need both corners free, so he does not walk through the corner of a table
+static bool canStep(glm::ivec2 from, int column, int row)
+{
+	return canStandOn(column, row) && canStandOn(column, from.y) && canStandOn(from.x, row);
+}
+
+// The player can also stand between the squares, close to the furniture, so look for the closest free one
+static glm::ivec2 getClosestFreeSquare(glm::vec3 place)
+{
+	glm::ivec2 closest(0, 0);
+	float shortest = 1000.0f;
+
+	for (int column = 0; column < COLUMNS; column++)
+	{
+		for (int row = 0; row < ROWS; row++)
+		{
+			float distance = getGroundDistance(getSquareCenter(column, row), place);
+			if (isFree[column][row] && distance < shortest)
+			{
+				shortest = distance;
+				closest = glm::ivec2(column, row);
+			}
+		}
+	}
+
+	return closest;
+}
+
 // Breadth-first search: like a wave that starts at the goal, each square gets one step more than the square before it
 static void countSteps(glm::ivec2 goal)
 {
 	for (int column = 0; column < COLUMNS; column++)
 		for (int row = 0; row < ROWS; row++)
-			steps[column][row] = -1;
+			steps[column][row] = UNREACHED;
 
 	std::queue<glm::ivec2> wave;
 	steps[goal.x][goal.y] = 0;
@@ -99,16 +126,11 @@ static void countSteps(glm::ivec2 goal)
 		glm::ivec2 square = wave.front();
 		wave.pop();
 
-		for (int x = -1; x <= 1; x++)
+		for (int column = square.x - 1; column <= square.x + 1; column++)
 		{
-			for (int z = -1; z <= 1; z++)
+			for (int row = square.y - 1; row <= square.y + 1; row++)
 			{
-				int column = square.x + x;
-				int row = square.y + z;
-
-				// Diagonal steps only if both corners are free, so he does not walk through the corner of a table
-				bool cornersFree = canStandOn(column, square.y) && canStandOn(square.x, row);
-				if (canStandOn(column, row) && steps[column][row] == -1 && (x == 0 || z == 0 || cornersFree))
+				if (canStep(square, column, row) && steps[column][row] == UNREACHED)
 				{
 					steps[column][row] = steps[square.x][square.y] + 1;
 					wave.push(glm::ivec2(column, row));
@@ -118,24 +140,22 @@ static void countSteps(glm::ivec2 goal)
 	}
 }
 
-// The neighbour square that is closest to the goal
+// First the middle of his own square, then the neighbour square that is closest to the goal
 static glm::vec3 chooseNextPlace(glm::vec3 goal)
 {
-	countSteps(getSquare(goal));
+	countSteps(getClosestFreeSquare(goal));
 
-	glm::ivec2 square = getSquare(chef->position);
+	glm::ivec2 square = getClosestFreeSquare(chef->position);
 	glm::vec3 best = getSquareCenter(square.x, square.y);
-	int fewestSteps = steps[square.x][square.y] == -1 ? 1000 : steps[square.x][square.y];
+	if (getGroundDistance(chef->position, best) > 0.05f)
+		return best;
 
-	for (int x = -1; x <= 1; x++)
+	int fewestSteps = steps[square.x][square.y];
+	for (int column = square.x - 1; column <= square.x + 1; column++)
 	{
-		for (int z = -1; z <= 1; z++)
+		for (int row = square.y - 1; row <= square.y + 1; row++)
 		{
-			int column = square.x + x;
-			int row = square.y + z;
-			bool cornersFree = x == 0 || z == 0 || (canStandOn(column, square.y) && canStandOn(square.x, row));
-
-			if (canStandOn(column, row) && cornersFree && steps[column][row] != -1 && steps[column][row] < fewestSteps)
+			if (canStep(square, column, row) && steps[column][row] < fewestSteps)
 			{
 				fewestSteps = steps[column][row];
 				best = getSquareCenter(column, row);
@@ -144,11 +164,6 @@ static glm::vec3 chooseNextPlace(glm::vec3 goal)
 	}
 
 	return best;
-}
-
-static float getGroundDistance(glm::vec3 a, glm::vec3 b)
-{
-	return glm::length(glm::vec2(a.x - b.x, a.z - b.z));
 }
 
 static void walkTo(glm::vec3 place, float dt)
@@ -201,7 +216,7 @@ void updateChef(float dt)
 
 	// If nothing is between him and the goal he goes straight to it, otherwise from square to square
 	glm::vec3 direction = (goal - chef->position) / distance;
-	if (getFreeDistance(chef->position + glm::vec3(0.0f, 0.6f, 0.0f), direction, distance) >= distance)
+	if (getFreeDistance(chef->position + glm::vec3(0.0f, 0.6f, 0.0f), direction, distance, 0.4f) >= distance)
 		nextPlace->position = goal;
 	else if (getGroundDistance(chef->position, nextPlace->position) < 0.05f)
 		nextPlace->position = chooseNextPlace(goal);

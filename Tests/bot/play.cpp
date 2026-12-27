@@ -14,6 +14,7 @@
 #include "Tasks/tasks.hpp"
 
 double frameTime = 1.0 / 60.0;
+bool taskWasChanged = false;
 
 // ---------- the rules
 
@@ -67,9 +68,10 @@ void checkWorld()
 			checkNodes(*scene);
 
 		// Tasks come one after another, in the same scene and never backwards
-		if (lastState != MENU && lastState != LOADING && lastScene == currentScene)
+		if (lastState != MENU && lastState != LOADING && lastScene == currentScene && !taskWasChanged)
 			check(currentTask == lastTask || currentTask == lastTask + 1, "a task was skipped");
 	}
+	taskWasChanged = false;
 	lastTask = currentTask;
 	lastScene = currentScene;
 	lastState = gameState;

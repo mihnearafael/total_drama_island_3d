@@ -1,8 +1,9 @@
 #include "save.hpp"
 
-#include <algorithm>
 #include <fstream>
 #include <iomanip>
+#include <iterator>
+#include <sstream>
 #include <string>
 
 #include "../Enemies/barrels.hpp"
@@ -16,48 +17,53 @@
 #include "../Tasks/tasks.hpp"
 
 static const char* FILE_NAME = "savegame.txt";
-static const float LARGEST = 1000.0f;		// no place on the island is farther away
 
-// True while the scene of the saved game is being loaded
-static bool isWaiting = false;
+// The saved game that waits until its scene is built, empty if there is none
+static std::string savedText;
+
+// A number made from all the characters. If it is not the one in the file, somebody or something has changed the text
+static unsigned int getChecksum(const std::string& text)
+{
+	unsigned int sum = 0;
+	for (unsigned char character : text)
+		sum = 31 * sum + character;		// 31 *: the order of the characters counts too
+
+	return sum;
+}
 
 static void writeVector(std::ostream& file, const char* name, glm::vec3 v)
 {
 	file << name << " " << v.x << " " << v.y << " " << v.z << "\n";
 }
 
-// Reads a name and a number. A wrong name or a number outside its limits marks the file as damaged
-static float readNumber(std::istream& file, const std::string& name, float smallest, float largest)
-{
-	std::string word;
-	float number = 0.0f;
-	file >> word >> number;
-
-	if (word != name || number < smallest || number > largest)
-		file.setstate(std::ios::failbit);
-
-	return glm::clamp(number, smallest, largest);
-}
-
-static glm::vec3 readCoordinates(std::istream& file)
-{
-	glm::vec3 v(0.0f);
-	file >> v.x >> v.y >> v.z;
-
-	if (glm::length(v) > LARGEST)
-		file.setstate(std::ios::failbit);
-
-	return v;
-}
-
-static glm::vec3 readVector(std::istream& file, const std::string& name)
+// Reads the next word. Any other word than this one marks the file as not usable
+static void readName(std::istream& file, const std::string& name)
 {
 	std::string word;
 	file >> word;
 
 	if (word != name)
 		file.setstate(std::ios::failbit);
+}
 
+static double readNumber(std::istream& file, const std::string& name)
+{
+	double number = 0.0;
+	readName(file, name);
+	file >> number;
+	return number;
+}
+
+static glm::vec3 readCoordinates(std::istream& file)
+{
+	glm::vec3 v(0.0f);
+	file >> v.x >> v.y >> v.z;
+	return v;
+}
+
+static glm::vec3 readVector(std::istream& file, const std::string& name)
+{
+	readName(file, name);
 	return readCoordinates(file);
 }
 
@@ -76,22 +82,23 @@ static void writeNode(std::ostream& file, const Node& node)
 // The scene was built again before, so the same objects come in the same order
 static void readNode(std::istream& file, Node& node)
 {
-	std::string word, name;
-	file >> word >> std::quoted(name) >> node.visible;
+	std::string name;
+	readName(file, "object");
+	file >> std::quoted(name) >> node.visible;
 	node.position = readCoordinates(file);
 	node.rotation = readCoordinates(file);
 	node.scale = readCoordinates(file);
 
-	if (word != "object" || name != node.name)
+	if (name != node.name)
 		file.setstate(std::ios::failbit);
 
 	for (std::unique_ptr<Node>& child : node.children)
 		readNode(file, *child);
 }
 
-void saveGame()
+// Everything that is needed to go on from exactly this moment
+static void writeGame(std::ostream& file)
 {
-	std::ofstream file(FILE_NAME);
 	file.precision(9);		// enough digits to read back exactly the same float
 
 	file << "scene " << currentScene << "\n";
@@ -126,7 +133,15 @@ void saveGame()
 	file << "heldItem " << heldItem << "\n";
 
 	writeNode(file, *scene);
+}
 
+void saveGame()
+{
+	std::ostringstream text;
+	writeGame(text);
+
+	std::ofstream file(FILE_NAME);
+	file << getChecksum(text.str()) << "\n" << text.str();
 	file.close();
 	showMessage("Chris", file ? "The game is saved." : "The game could not be saved.");
 }
@@ -134,42 +149,53 @@ void saveGame()
 void loadGame()
 {
 	std::ifstream file(FILE_NAME);
-	int savedScene = (int)readNumber(file, "scene", CAMP, KITCHEN);
-	int savedCharacter = (int)readNumber(file, "character", GWEN, DUNCAN);
-
 	if (!file)
 	{
 		showMessage("Chris", "There is no saved game.");
 		return;
 	}
 
-	character = savedCharacter;
+	// The first line is the checksum, the rest is the game
+	unsigned int checksum = 0;
+	file >> checksum;
+	file.ignore();
+	std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+	if (text.empty() || getChecksum(text) != checksum)
+	{
+		showMessage("Chris", "The saved game is damaged.");
+		return;
+	}
+
+	std::istringstream start(text);
+	int savedScene = (int)readNumber(start, "scene");
+	character = (int)readNumber(start, "character");
 	startNewGame(savedScene);
-	isWaiting = true;
+	savedText = text;
 }
 
 // Reads the values in the order in which they were written
 static void readGame(std::istream& file)
 {
-	readNumber(file, "scene", CAMP, KITCHEN);
-	readNumber(file, "character", GWEN, DUNCAN);
-	currentTask = (int)readNumber(file, "task", TASK_RED_FLAG, TASK_RECIPE);
-	doorOpen = readNumber(file, "doorOpen", 0, 1) == 1;
-	placedIngredients = (int)readNumber(file, "placedIngredients", 0, 4);
+	readNumber(file, "scene");
+	readNumber(file, "character");
+	currentTask = (int)readNumber(file, "task");
+	doorOpen = readNumber(file, "doorOpen") == 1;
+	placedIngredients = (int)readNumber(file, "placedIngredients");
 	for (int& item : recipe)
-		item = (int)readNumber(file, "recipe", TOMATO, CARROT);
+		item = (int)readNumber(file, "recipe");
 
-	gameTime = readNumber(file, "gameTime", 0, 1000000);
-	barrelTimer = readNumber(file, "barrelTimer", 0, 10);
-	chefWaitTime = readNumber(file, "chefWaitTime", 0, 10);
-	marshmallows = (int)readNumber(file, "marshmallows", 0, 100);
-	allMarshmallows = (int)readNumber(file, "allMarshmallows", 0, 100);
+	gameTime = readNumber(file, "gameTime");
+	barrelTimer = (float)readNumber(file, "barrelTimer");
+	chefWaitTime = (float)readNumber(file, "chefWaitTime");
+	marshmallows = (int)readNumber(file, "marshmallows");
+	allMarshmallows = (int)readNumber(file, "allMarshmallows");
 
-	player.hearts = readNumber(file, "hearts", 0.5f, 3);
-	player.invulnerableTime = readNumber(file, "invulnerableTime", 0, 10);
-	player.hasIdol = readNumber(file, "hasIdol", 0, 1) == 1;
-	player.onGround = readNumber(file, "onGround", 0, 1) == 1;
-	player.canJumpAgain = readNumber(file, "canJumpAgain", 0, 1) == 1;
+	player.hearts = (float)readNumber(file, "hearts");
+	player.invulnerableTime = (float)readNumber(file, "invulnerableTime");
+	player.hasIdol = readNumber(file, "hasIdol") == 1;
+	player.onGround = readNumber(file, "onGround") == 1;
+	player.canJumpAgain = readNumber(file, "canJumpAgain") == 1;
 	player.velocity = readVector(file, "velocity");
 	player.safePosition = readVector(file, "safePosition");
 
@@ -177,21 +203,21 @@ static void readGame(std::istream& file)
 	camera.up = readVector(file, "up");
 	camera.right = readVector(file, "right");
 
-	int count = (int)readNumber(file, "items", 0, NO_ITEM);
+	int count = (int)readNumber(file, "items");
 	for (int i = 0; i < count; i++)
-		inventory.push_back((int)readNumber(file, "item", RED_FLAG, CARROT));
-	heldItem = (int)readNumber(file, "heldItem", RED_FLAG, NO_ITEM);
+		inventory.push_back((int)readNumber(file, "item"));
+	heldItem = (int)readNumber(file, "heldItem");
 
 	readNode(file, *scene);
 }
 
 bool restoreGame()
 {
-	if (!isWaiting)
+	if (savedText.empty())
 		return false;
 
-	isWaiting = false;
-	std::ifstream file(FILE_NAME);
+	std::istringstream file(savedText);
+	savedText.clear();
 	readGame(file);
 
 	if (file)
@@ -202,8 +228,8 @@ bool restoreGame()
 	}
 	else
 	{
-		gameState = MENU;
-		showMessage("Chris", "The saved game is damaged.");
+		gameState = MENU;		// it was saved by an older version of the game, with other objects
+		showMessage("Chris", "This saved game is from another version of the game.");
 	}
 
 	return true;

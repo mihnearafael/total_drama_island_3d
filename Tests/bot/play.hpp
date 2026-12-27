@@ -16,6 +16,8 @@ Result playGame(int camper, int firstScene, unsigned seed);
 // The rules that must hold in every frame, whatever the player does
 void checkWorld();
 
+extern bool taskWasChanged;			// set by a test that jumps to another task
+
 // One frame, then all the rules
 void step(double seconds = 1.0 / 60.0);
 

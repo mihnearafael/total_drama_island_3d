@@ -16,6 +16,11 @@ int failures = 0;
 bool drawing = false;
 long frameCount = 0;
 double simulatedTime = 1.0;
+bool quitExpected = false;
+int sceneDraws = 0;
+int contextProfile = 0, contextFlags = 0;
+static int draws = 0;
+static const int DRAW_EVERY = getenv("DRAW_EVERY") ? atoi(getenv("DRAW_EVERY")) : 40;		// frames between two drawn ones, to save time
 
 static double mouseX = 0, mouseY = 0;
 static GLFWkeyfun keyCallback;
@@ -74,6 +79,9 @@ extern "C"
 			cursorCallback = glfwSetCursorPosCallback(w, nullptr);     glfwSetCursorPosCallback(w, cursorCallback);
 			sizeCallback = glfwSetFramebufferSizeCallback(w, nullptr); glfwSetFramebufferSizeCallback(w, sizeCallback);
 			ImGui::GetCurrentContext()->TestEngineHookItems = true;
+			glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &contextProfile);
+			glGetIntegerv(GL_CONTEXT_FLAGS, &contextFlags);
+			std::cout << "OpenGL " << glGetString(GL_VERSION) << std::endl;
 		}
 		giveTurn(true);
 	}
@@ -81,6 +89,7 @@ extern "C"
 
 	void __wrap_glDrawElements(GLenum mode, GLsizei count, GLenum type, const void* indices)
 	{
+		draws++;
 		if (drawing || drawThisFrame) __real_glDrawElements(mode, count, type, indices);
 	}
 	void __wrap_glClear(GLbitfield mask) { if (drawing || drawThisFrame) __real_glClear(mask); }
@@ -112,13 +121,15 @@ void __real__Z9drawScenev() __asm__("__real__Z9drawScenev");
 void __wrap__Z9drawScenev() __asm__("__wrap__Z9drawScenev");
 void __wrap__Z9drawScenev()
 {
-	if (drawing || drawThisFrame || frameCount % 40 == 0) __real__Z9drawScenev();
+	draws = 0;
+	if (drawing || drawThisFrame || frameCount % DRAW_EVERY == 0) __real__Z9drawScenev();
+	sceneDraws = draws;
 }
 void __real_drawWindows(ImDrawData* data) __asm__("__real__Z32ImGui_ImplOpenGL3_RenderDrawDataP10ImDrawData");
 void __wrap_drawWindows(ImDrawData* data) __asm__("__wrap__Z32ImGui_ImplOpenGL3_RenderDrawDataP10ImDrawData");
 void __wrap_drawWindows(ImDrawData* data)
 {
-	if (drawing || drawThisFrame || frameCount % 40 == 0) __real_drawWindows(data);
+	if (drawing || drawThisFrame || frameCount % DRAW_EVERY == 0) __real_drawWindows(data);
 }
 
 // ---------- keyboard, mouse, window
@@ -169,6 +180,11 @@ bool hasButton(const std::string& label)
 	return widgets.count(label) != 0 && widgets[label].frame >= ImGui::GetFrameCount() - 1;
 }
 
+bool isMouseOn(const std::string& label)
+{
+	return hasButton(label) && widgets[label].box.Contains(ImVec2((float)mouseX, (float)mouseY));
+}
+
 bool click(const std::string& label)
 {
 	// A new window needs a few frames to find its size, so wait until the button stands still under the mouse
@@ -205,6 +221,7 @@ int main(int argc, char** argv)
 	int code = gameMain(argc, argv);
 	{
 		std::unique_lock<std::mutex> lock(mutex_);
+		if (!testDone && quitExpected && code == 0) { std::cout << "the game was closed by its Quit button" << std::endl; std::_Exit(failures == 0 ? 0 : 1); }
 		if (!testDone) { std::cerr << "FAILED: the game stopped before the test, exit code " << code << std::endl; std::_Exit(3); }
 	}
 	test.join();

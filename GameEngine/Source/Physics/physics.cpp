@@ -81,19 +81,36 @@ void findObstacles()
 	addObstacles(*scene);
 }
 
+// Would the head hit something above it if the feet were here?
+static bool hitsHead(glm::vec3 feet)
+{
+	for (const Box& obstacle : obstacles)
+		if (obstacle.min.y > feet.y && overlaps(getBodyBox(feet), obstacle))
+			return true;
+
+	return false;
+}
+
 // Moves the body along one axis (0 = Ox, 1 = Oy, 2 = Oz) and puts it back in front of what it hits
 static void moveAlongAxis(int axis, glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt)
 {
+	glm::vec3 oldPosition = position;
 	float oldHeight = position.y;
 	position[axis] += velocity[axis] * dt;
+
+	// The border of the island is a circle
+	if (axis != 1 && glm::length(glm::vec2(position.x, position.z)) > ISLAND_RADIUS)
+		position = oldPosition;
 
 	for (const Box& obstacle : obstacles)
 	{
 		if (!overlaps(getBodyBox(position), obstacle))
 			continue;
 
-		// The top is below the feet, or so low that it can be climbed like a stair
+		// The top is below the feet, or so low that it can be climbed like a stair. A stair needs room for the head
 		bool canStandOnIt = obstacle.max.y - oldHeight < STEP_HEIGHT;
+		if (axis != 1 && canStandOnIt)
+			canStandOnIt = !hitsHead(glm::vec3(position.x, obstacle.max.y, position.z));
 
 		if (axis == 1 && canStandOnIt)
 		{
@@ -128,14 +145,6 @@ void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt
 	moveAlongAxis(2, position, velocity, onGround, dt);
 	moveAlongAxis(1, position, velocity, onGround, dt);
 
-	// The border of the island is a circle
-	float distance = glm::length(glm::vec2(position.x, position.z));
-	if (distance > ISLAND_RADIUS)
-	{
-		position.x *= ISLAND_RADIUS / distance;
-		position.z *= ISLAND_RADIUS / distance;
-	}
-
 	// The ground. When walking downhill the body stays on the slope instead of falling in small jumps
 	float ground = getGroundHeight(position.x, position.z);
 	bool walksDownhill = wasOnGround && !onGround && velocity.y <= 0.0f && position.y < ground + 0.1f;
@@ -147,13 +156,13 @@ void moveBody(glm::vec3& position, glm::vec3& velocity, bool& onGround, float dt
 	}
 }
 
-// Goes forward in small steps until a point is inside something
-float getFreeDistance(glm::vec3 start, glm::vec3 direction, float length)
+// Moves a small box forward in short steps until it is inside something
+float getFreeDistance(glm::vec3 start, glm::vec3 direction, float length, float halfSize)
 {
 	for (float distance = 0.0f; distance < length; distance += 0.1f)
 	{
 		glm::vec3 point = start + direction * distance;
-		Box box = { point - glm::vec3(0.25f), point + glm::vec3(0.25f), false };
+		Box box = { point - glm::vec3(halfSize), point + glm::vec3(halfSize), false };
 
 		if (box.min.y < glm::max(getGroundHeight(point.x, point.z), WATER_LEVEL))
 			return distance;
