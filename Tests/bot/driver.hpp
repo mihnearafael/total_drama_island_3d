@@ -21,6 +21,8 @@ void mouseButton(int button, bool down);
 bool hasButton(const std::string& label);			// is there a button (or any widget) with this text on the screen?
 bool click(const std::string& label);				// a real mouse click on it, false if there is none
 bool isMouseOn(const std::string& label);
+extern bool ignoreQuit;								// for random clicks: the game goes on after a click on "Quit"
+extern long ignoredQuits;
 extern bool quitExpected;							// set it before a click on "Quit", which ends the whole program
 void resize(int width, int height);
 void resizeWindow(int width, int height);

@@ -32,8 +32,9 @@ static const std::vector<glm::vec2> MOUNTAIN_WALL =
 	glm::vec2(-6.6f, -14.0f), glm::vec2(-6.6f, -98.6f), glm::vec2(71.4f, -98.6f), glm::vec2(71.4f, -187.0f),
 	glm::vec2(84.6f, -187.0f), glm::vec2(84.6f, -85.4f), glm::vec2(6.6f, -85.4f), glm::vec2(6.6f, -14.0f)
 };
-static const std::vector<glm::vec2> LAGOON_WALL_1 = { glm::vec2(34.0f, 15.5f), glm::vec2(18.0f, 15.5f) };
-static const std::vector<glm::vec2> LAGOON_WALL_2 = { glm::vec2(18.0f, 4.5f), glm::vec2(34.0f, 4.5f) };
+// These two end in the water, so nobody can walk around the closed gate
+static const std::vector<glm::vec2> LAGOON_WALL_1 = { glm::vec2(42.0f, 15.5f), glm::vec2(18.0f, 15.5f) };
+static const std::vector<glm::vec2> LAGOON_WALL_2 = { glm::vec2(18.0f, 4.5f), glm::vec2(42.0f, 4.5f) };
 static const float WALL_LENGTH = 8.0f;		// of one piece
 
 // Campfires at the corners and on the lagoon: trail, along, across

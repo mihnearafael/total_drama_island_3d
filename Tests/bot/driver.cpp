@@ -17,6 +17,8 @@ bool drawing = getenv("DRAW_ALL") != nullptr;		// DRAW_ALL=1: draw and show ever
 long frameCount = 0;
 double simulatedTime = 1.0;
 bool quitExpected = false;
+bool ignoreQuit = false;
+long ignoredQuits = 0;
 int sceneDraws = 0;
 int contextProfile = 0, contextFlags = 0;
 static int draws = 0;
@@ -66,6 +68,14 @@ extern "C"
 
 	double __wrap_glfwGetTime() { return simulatedTime; }
 	void __wrap_glfwSwapInterval(int) {}
+
+	void __real_glfwSetWindowShouldClose(GLFWwindow* w, int value);
+	void __wrap_glfwSetWindowShouldClose(GLFWwindow* w, int value)
+	{
+		if (!ignoreQuit) { __real_glfwSetWindowShouldClose(w, value); return; }
+		ignoredQuits++;
+		check(isMouseOn("Quit"), "the game quits without a click on Quit");
+	}
 	void __wrap_glfwGetCursorPos(GLFWwindow*, double* x, double* y) { *x = mouseX; *y = mouseY; }
 
 	void __wrap_glfwPollEvents()

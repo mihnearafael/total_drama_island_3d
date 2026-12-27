@@ -22,6 +22,7 @@ static const float JUMP_SPEED = 10.0f;
 static const float SECOND_JUMP_SPEED = 6.0f;
 static const float HARD_HIT_SPEED = 5.0f;
 static const float INVULNERABLE_TIME = 1.5f;
+static const float LONGEST_HELD_TIME = 1.0f;
 static const float GREASE_GRIP = 1.5f;		// how fast the feet find hold on grease, 1 / seconds
 
 static const float FLIGHT_TIME = 5.0f;
@@ -187,6 +188,7 @@ void updatePlayer(float dt)
 	player.velocity.x = glm::mix(player.velocity.x, direction.x * speed, grip);
 	player.velocity.z = glm::mix(player.velocity.z, direction.z * speed, grip);
 	player.impactVelocity = player.velocity;
+	glm::vec3 oldPosition = player.node->position;
 	moveBody(player.node->position, player.velocity, player.onGround, dt);
 
 	bool moves = direction != glm::vec3(0.0f);
@@ -203,12 +205,19 @@ void updatePlayer(float dt)
 	if (heldItem != NO_ITEM)
 		arm->rotation.x = HOLDING_ANGLE;
 
+	bool isFree = getOverlap(player.node->position) < 0.001f;
 	if (player.onGround)
 	{
 		player.canJumpAgain = true;
-		if (player.node->position.y > WATER_LEVEL && isOnStillGround(player.node->position))
+		if (isFree && player.node->position.y > WATER_LEVEL && isOnStillGround(player.node->position))
 			player.safePosition = player.node->position;
 	}
+
+	// The branches of a tree on a steep slope can hold the player like a wedge. Then the last free place is the way out
+	bool isHeld = moves && !isFree && glm::distance(player.node->position, oldPosition) < 0.001f;
+	player.heldTime = isHeld ? player.heldTime + dt : 0.0f;
+	if (player.heldTime > LONGEST_HELD_TIME)
+		player.node->position = player.safePosition;
 
 	// Fell into the water: a whole heart, then back to the last dry place
 	if (player.node->position.y < WATER_LEVEL - 0.6f)

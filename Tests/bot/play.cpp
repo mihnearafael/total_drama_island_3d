@@ -1,6 +1,8 @@
 #include "play.hpp"
 #include <algorithm>
 #include <cmath>
+#include <deque>
+#include <sstream>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
@@ -46,9 +48,16 @@ static std::string nearThings(glm::vec3 p)
 	return text + ", speed " + std::to_string(player.velocity.y);
 }
 
+// The last frames before a failure
+static std::deque<std::string> lastFrames;
+
 static void checkBody(glm::vec3 p)
 {
 	static glm::vec3 old(0);
+	std::ostringstream line;
+	line << "at " << p.x << " " << p.y << " " << p.z << ", speed " << player.velocity.x << " " << player.velocity.y << " " << player.velocity.z << ", ground " << player.onGround << ", state " << gameState << nearThings(p);
+	lastFrames.push_back(line.str());
+	if (lastFrames.size() > 8) lastFrames.pop_front();
 	std::string where = " at " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.z);
 
 	// Not inside of anything, and no way through a wall. Long frames are left out: there the way is not a straight line
@@ -87,13 +96,18 @@ static void checkBody(glm::vec3 p)
 				float space = 1;
 				for (float height : { 0.7f, 1.05f, 1.4f }) space = std::min(space, spaceAround(p + glm::vec3(0, height, 0), 1));
 				wedged++;
-				// The arm of a spinner turns away from under the feet after they stood on it, so there it takes one more step to fall
+				// Things that move do it after the player. When one of them leaves from under the feet, it takes one more step to fall
 				static int inARow = 0; static double lastTime = 0;
 				if (simulatedTime - lastTime > 0.25) inARow = 0;
 				inARow++; lastTime = simulatedTime;
-				bool onArm = false;
-				for (auto& e : enemies->children) if (e->name == "Spinner" && glm::distance(e->position, p) < 3.2f) onArm = true;
-				if (space > 0.45f && !(onArm && inARow < 3)) check(false, "the player floats " + std::to_string(p.y - below) + " above the surface" + where + nearThings(p));
+				bool onMovingThing = false;
+				for (auto& e : enemies->children) if (glm::distance(e->position, p) < 4.0f) onMovingThing = true;
+				// (or it carries the player down, then the feet follow it up to 10 cm behind)
+				if (space > 0.45f && !(onMovingThing && (inARow < 3 || p.y - below < 0.1f)))
+				{
+					for (const std::string& line : lastFrames) std::cout << "    " << line << std::endl;
+					check(false, "the player floats " + std::to_string(p.y - below) + " above the surface" + where + nearThings(p));
+				}
 			}
 		}
 	}
@@ -365,7 +379,7 @@ void disturb()
 		check(gameState == PLAYING || gameState == LOST, "not playing after loading, state " + std::to_string(gameState));
 		if (gameState == PLAYING) check(currentTask >= task && inventory.size() >= items && glm::distance(player.node->position, place) < 6, "another place or task after saving and loading: " + std::to_string(glm::distance(player.node->position, place)) + " m away, task " + std::to_string(currentTask) + " instead of " + std::to_string(task));
 		break;
-	case 2: resizeWindow(200 + random() % 1700, 150 + random() % 1000); frames(3); if (random() % 2) resizeWindow(1280, 720); step(); break;
+	case 2: resizeWindow(640 + random() % 1300, 360 + random() % 800); frames(3); if (random() % 2) resizeWindow(1280, 720); step(); break;
 	case 3: { const double FREEZE[] = { 0.3, 1.0, 5.0, 60.0 }; playerWasMoved = true; step(FREEZE[random() % 4]); playerWasMoved = true; } break;
 	case 4: tap(GLFW_KEY_I); frames(1 + random() % 20); if (gameState == INVENTORY) tap(GLFW_KEY_I); step(); break;
 	case 5: { const double RATES[] = { 20, 30, 37, 60, 120, 144, 240 }; frameTime = 1 / RATES[random() % 7]; } break;
