@@ -39,8 +39,8 @@ static const Furniture FURNITURE[] =
 	{ "Counter_4", "counter", "kitchen", glm::vec3(-1.0f, 0.0f, -8.45f), 0.0f, WHOLE_MODEL },
 	{ "Cupboard_1", "cupboard", "kitchen", glm::vec3(6.0f, 0.0f, -8.6f), 0.0f, WHOLE_MODEL },
 	{ "Cupboard_2", "cupboard", "kitchen", glm::vec3(7.8f, 0.0f, -8.6f), 0.0f, WHOLE_MODEL },
-	{ "Shelf_1", "shelf", "kitchen", glm::vec3(-2.0f, 2.1f, -8.75f), 0.0f, WALK_THROUGH },
-	{ "Shelf_2", "shelf", "kitchen", glm::vec3(-8.4f, 2.1f, -8.75f), 0.0f, WALK_THROUGH },
+	{ "Shelf_1", "shelf", "kitchen", glm::vec3(-2.0f, 2.1f, -8.75f), 0.0f, WHOLE_MODEL },
+	{ "Shelf_2", "shelf", "kitchen", glm::vec3(-8.4f, 2.1f, -8.75f), 0.0f, WHOLE_MODEL },
 	{ "Window_1", "window", "kitchen", glm::vec3(2.6f, 2.6f, -8.95f), 0.0f, WALK_THROUGH },
 
 	// Two rows of counters in the middle, with the big table between them
@@ -59,7 +59,7 @@ static const Furniture FURNITURE[] =
 	{ "Counter_12", "counter", "kitchen", glm::vec3(-11.4f, 0.0f, 7.1f), 90.0f, WHOLE_MODEL },
 	{ "Cupboard_3", "cupboard", "kitchen", glm::vec3(11.6f, 0.0f, -5.5f), -90.0f, WHOLE_MODEL },
 	{ "Window_2", "window", "kitchen", glm::vec3(11.95f, 2.6f, 0.0f), -90.0f, WALK_THROUGH },
-	{ "Shelf_3", "shelf", "kitchen", glm::vec3(11.75f, 1.8f, 5.0f), -90.0f, WALK_THROUGH },
+	{ "Shelf_3", "shelf", "kitchen", glm::vec3(11.75f, 1.8f, 5.0f), -90.0f, WHOLE_MODEL },
 	{ "Counter_13", "counter", "kitchen", glm::vec3(11.4f, 0.0f, 5.0f), -90.0f, WHOLE_MODEL },
 	{ "Sack_1", "sack", "kitchen", glm::vec3(10.9f, 0.0f, 8.2f), 20.0f, WHOLE_MODEL },
 	{ "Sack_2", "sack", "kitchen", glm::vec3(9.7f, 0.0f, 8.4f), 70.0f, WHOLE_MODEL },
@@ -83,7 +83,7 @@ static const glm::vec3 LAMPS[] = { glm::vec3(-7.0f, 3.8f, 3.5f), glm::vec3(7.0f,
 static void addStoveFire()
 {
 	Node* stove = environment->find("Stove");
-	addObject(stove, "Pot", "pot", "kitchen", glm::vec3(0.45f, 1.05f, 0.1f));
+	addObject(stove, "Pot", "pot", "kitchen", glm::vec3(0.45f, 1.05f, 0.1f), 0.0f, WHOLE_MODEL);
 
 	for (float x : { -0.6f, -0.35f })
 	{
@@ -99,7 +99,7 @@ static void addLamps()
 {
 	for (const glm::vec3& place : LAMPS)
 	{
-		Node* lamp = addObject(environment, "Lamp", "lamp", "kitchen", place);
+		Node* lamp = addObject(environment, "Lamp", "lamp", "kitchen", place, 0.0f, WHOLE_MODEL);
 		Node* bulb = addObject(lamp, "Bulb", "sphere", "", glm::vec3(0.0f, 0.02f, 0.0f));
 		bulb->shader = lightShader.get();
 		bulb->scale = glm::vec3(0.007f);

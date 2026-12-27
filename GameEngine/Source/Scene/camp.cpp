@@ -29,8 +29,8 @@ static const Placement OBJECTS[] =
 	{ "Rock_Beach1", "rock", "camp", -7.0f, 39.0f, 20.0f, 1.3f, WHOLE_MODEL },
 	{ "Rock_Beach2", "rock", "camp", 8.0f, 40.0f, 75.0f, 1.0f, WHOLE_MODEL },
 	{ "Log_Beach", "log", "camp", -8.0f, 34.0f, 25.0f, 1.0f, WHOLE_MODEL },
-	{ "Gull_Beach", "gull", "camp", -5.0f, 37.0f, 40.0f, 1.0f, WALK_THROUGH },
-	{ "Gull_Rock", "gull", "camp", 10.0f, 37.5f, -60.0f, 1.0f, WALK_THROUGH },
+	{ "Gull_Beach", "gull", "camp", -5.0f, 37.0f, 40.0f, 1.0f, TRUNK },
+	{ "Gull_Rock", "gull", "camp", 10.0f, 37.5f, -60.0f, 1.0f, TRUNK },
 
 	// The middle of the camp
 	{ "Signpost", "signpost", "sign", 3.2f, 20.0f, 0.0f, 1.0f, TRUNK },
@@ -177,7 +177,9 @@ void buildCamp()
 		addOnGround(buildings, p.name, p);
 
 	Node* dock = addObject(buildings, "Dock", "dock", "camp", glm::vec3(0.0f, WATER_OBJECTS_Y, 49.0f), 0.0f, WHOLE_MODEL);
-	addObject(dock, "Posts", "dock_posts", "camp", glm::vec3(0.0f));
+	for (int i = 0; i < 5; i++)
+		for (float x : { -2.0f, 2.0f })
+			addObject(dock, "Post", "dock_post", "camp", glm::vec3(x, 0.0f, 8.4f - 3.6f * i), 0.0f, TRUNK);
 	addObject(buildings, "Boat", "boat", "camp", glm::vec3(4.5f, WATER_LEVEL - 0.1f, 50.0f), 80.0f, WHOLE_MODEL);
 
 	Node* fire = addObject(buildings->find("Campfire"), "Flame", "flame", "", glm::vec3(0.0f, 0.2f, 0.0f));

@@ -5,7 +5,7 @@
 // Chef follows the player through the kitchen
 void createChef(glm::vec3 position);
 
-// Finds out on which squares of the floor Chef can stand. Called when the obstacles are known
+// Finds out on which squares of the floor Chef can stand, then adds Chef himself to the obstacles
 void findFreeSquares();
 void updateChef(float dt);
 

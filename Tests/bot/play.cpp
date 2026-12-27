@@ -97,14 +97,19 @@ static int mapOfScene = 0;
 
 static glm::ivec2 cellOf(glm::vec3 p) { return glm::ivec2((int)std::floor(p.x / CELL) + SIZE / 2, (int)std::floor(p.z / CELL) + SIZE / 2); }
 static glm::vec3 centerOf(glm::ivec2 c) { return glm::vec3((c.x - SIZE / 2 + 0.5f) * CELL, 0, (c.y - SIZE / 2 + 0.5f) * CELL); }
-static bool isFreeCell(int x, int z) { return x >= 0 && z >= 0 && x < SIZE && z < SIZE && freeCells[x * SIZE + z]; }
+static glm::vec3 chefPlace(1000);		// the bot walks around Chef
+static bool isFreeCell(int x, int z)
+{
+	return x >= 0 && z >= 0 && x < SIZE && z < SIZE && freeCells[x * SIZE + z]
+		&& (chefPlace.x > 900 || glm::distance(centerOf(glm::ivec2(x, z)), chefPlace) > 1.9f);
+}
 
 static void makeMap()
 {
 	freeCells.assign(SIZE * SIZE, 0);
 	mapOfScene = currentScene;
 	std::vector<Box> blocks;
-	for (const Box& o : obstacles) blocks.push_back({ o.min - glm::vec3(0.15f, 0, 0.15f), o.max + glm::vec3(0.15f, 0, 0.15f), false });
+	for (const Box& o : obstacles) if (!o.invisible) blocks.push_back({ o.min - glm::vec3(0.15f, 0, 0.15f), o.max + glm::vec3(0.15f, 0, 0.15f), false });
 	for (auto& e : enemies->children)
 		if (e->name == "Spikes")
 		{
@@ -285,6 +290,10 @@ bool walkTo(glm::vec3 goal, float closeEnough, double timeLimit)
 		glm::vec3 way = goal - p; way.y = 0;
 		if (glm::length(way) < closeEnough) { stopWalking(); return true; }
 
+		Node* chefNode = currentScene == KITCHEN && currentTask == TASK_INGREDIENTS ? enemies->find("Chef") : nullptr;
+		glm::vec3 newPlace = chefNode != nullptr ? chefNode->position : glm::vec3(1000);
+		if (glm::distance(newPlace, chefPlace) > 0.4f) { chefPlace = newPlace; plannedGoal = glm::ivec2(-1, -1); }
+
 		if (glm::distance(p, lastPlace) > 0.5f) { lastPlace = p; lastMove = simulatedTime; }
 		bool wait = mustWait();
 		if (wait && simulatedTime - lastMove < 6) steer(glm::vec3(0));
@@ -319,7 +328,7 @@ static bool hop(glm::vec3 goal, double timeLimit)
 		glm::vec3 p = player.node->position;
 		glm::vec3 way = goal - p; way.y = 0;
 		float distance = glm::length(way);
-		if (distance < 0.35f && player.onGround) { stopWalking(); return true; }
+		if (distance < 0.25f && player.onGround) { stopWalking(); return true; }
 		if (p.x < 31 && goal.x > 36) return false;			// back on the shore
 		glm::vec3 ahead = p + glm::normalize(way) * 0.55f;
 		ahead.y = p.y - 0.4f;
@@ -331,9 +340,11 @@ static bool hop(glm::vec3 goal, double timeLimit)
 		bool nearArm = glm::distance(p, spinner->position) < 3.1f && player.onGround && arm > 0 && arm < 25;
 
 		// Over the platform with the spinning arm: wait until it has just passed, then sprint
-		bool crossing = distance > 4.5f && glm::distance(p, spinner->position) < 4.5f && std::abs(goal.x - 49.5f) < 3;
-		if (!ready) { ready = lookAt(goal); if (ready && crossing) ready = arm < -8 && arm > -45; }
-		else if (distance > 0.3f) { steer(way); setKey(GLFW_KEY_LEFT_SHIFT, crossing || (sprints && distance > 1)); sprints |= crossing; }
+		bool crossing = std::abs(p.x - 49.5f) < 3 && std::abs(goal.x - 49.5f) < 3 && (sprints || distance > 2);
+		glm::vec3 a = p - spinner->position, b = goal - spinner->position;
+		bool withTheArm = std::remainder(std::atan2(-b.z, b.x) - std::atan2(-a.z, a.x), 6.2832f) > 0;
+		if (!ready) { ready = lookAt(goal); if (ready && crossing) ready = withTheArm ? arm < -50 || arm > 25 : arm < -4 && arm > -30; }
+		else if (distance > 0.2f) { steer(way); setKey(GLFW_KEY_LEFT_SHIFT, crossing || (sprints && distance > 1)); sprints |= crossing; }
 		else steer(glm::vec3(0));
 		if (player.onGround && nearArm) jump();
 		else if (player.onGround && ready && !groundAhead) { jump(); jumped = true; }
@@ -344,11 +355,11 @@ static bool hop(glm::vec3 goal, double timeLimit)
 	return currentTask != startTask;
 }
 
-static const glm::vec3 STONES[] = { glm::vec3(33.3f, 0, 10), glm::vec3(38.5f, 0, 10), glm::vec3(43, 0, 7), glm::vec3(47.1f, 0, 6.7f), glm::vec3(51.9f, 0, 11.4f), glm::vec3(55.5f, 0, 12.5f), glm::vec3(59.7f, 0, 10.3f) };
+static const glm::vec3 STONES[] = { glm::vec3(33.3f, 0, 10), glm::vec3(38.5f, 0, 10), glm::vec3(43, 0, 7), glm::vec3(46.9f, 0, 6.4f), glm::vec3(52.1f, 0, 6.4f), glm::vec3(52.1f, 0, 11.6f), glm::vec3(55.5f, 0, 12.5f), glm::vec3(59.7f, 0, 10.3f) };
 
 static void crossLagoon(bool forward)
 {
-	int count = 7;
+	int count = 8;
 	double end = simulatedTime + 120;
 	int startTask = currentTask;
 	while (simulatedTime < end && gameState == PLAYING && currentTask == startTask)

@@ -155,7 +155,7 @@ float getFreeDistance(glm::vec3 start, glm::vec3 direction, float length)
 		glm::vec3 point = start + direction * distance;
 		Box box = { point - glm::vec3(0.25f), point + glm::vec3(0.25f), false };
 
-		if (box.min.y < getGroundHeight(point.x, point.z))
+		if (box.min.y < glm::max(getGroundHeight(point.x, point.z), WATER_LEVEL))
 			return distance;
 
 		for (const Box& obstacle : obstacles)

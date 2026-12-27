@@ -42,13 +42,15 @@ void createTraps()
 	for (const glm::vec2& b : BALLS)
 	{
 		glm::vec3 place(b.x, getTerrainHeight(b.x, b.y), b.y);
-		addObject(environment, "Gallows", "gallows", "camp", place);
+		Node* beam = addObject(environment, "Gallows", "gallows_beam", "camp", place, 0.0f, WHOLE_MODEL);
+		for (float x : { -3.1f, 3.1f })
+			addObject(beam, "Post", "gallows_post", "camp", glm::vec3(x, 0.0f, 0.0f), 0.0f, TRUNK);
 
 		// The rope turns around its upper end, so the ball at its lower end swings
 		balls.push_back(addObject(enemies, "WreckingBall", "wrecking_ball", "camp", place + glm::vec3(0.0f, 4.9f, 0.0f)));
 	}
 
-	spinners.push_back(addObject(enemies, "Spinner", "spinner", "camp", SPINNER));
+	spinners.push_back(addObject(enemies, "Spinner", "spinner", "camp", SPINNER, 0.0f, TRUNK));
 }
 
 // Hurts the player if one point of a moving trap touches them. before and now = the matrix of the trap in two steps

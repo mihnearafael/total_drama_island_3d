@@ -11,7 +11,8 @@
 #include "../Tasks/tasks.hpp"
 
 static const float CHEF_SPEED = 3.0f;
-static const float TOUCH_DISTANCE = 1.1f;
+static const float TOUCH_DISTANCE = 1.3f;	// large enough that the boxes of Chef and the player never overlap
+static const float LADLE_HEIGHT = 2.0f;		// higher he cannot reach
 static const float WAIT_TIME = 2.0f;
 static const glm::vec3 PLACE_AT_TABLE(0.5f, 0.0f, -3.5f);	// here he waits for the recipe
 
@@ -52,6 +53,14 @@ void createChef(glm::vec3 position)
 	chefWaitTime = 0.0f;
 }
 
+// Nobody can walk through Chef, but he does not stop the camera
+static Box getChefBox()
+{
+	Box box = getBodyBox(chef->position);
+	box.invisible = true;
+	return box;
+}
+
 void findFreeSquares()
 {
 	for (int column = 0; column < COLUMNS; column++)
@@ -65,6 +74,8 @@ void findFreeSquares()
 					isFree[column][row] = false;
 		}
 	}
+
+	obstacles.push_back(getChefBox());		// always the last one
 }
 
 static bool canStandOn(int column, int row)
@@ -135,6 +146,11 @@ static glm::vec3 chooseNextPlace(glm::vec3 goal)
 	return best;
 }
 
+static float getGroundDistance(glm::vec3 a, glm::vec3 b)
+{
+	return glm::length(glm::vec2(a.x - b.x, a.z - b.z));
+}
+
 static void walkTo(glm::vec3 place, float dt)
 {
 	glm::vec3 way = place - chef->position;
@@ -161,32 +177,35 @@ static void standStill()
 
 void updateChef(float dt)
 {
-	// In the last task he does not follow the player any more, he waits at the table for the recipe
-	bool waitsForRecipe = currentTask == TASK_RECIPE;
-	glm::vec3 goal = waitsForRecipe ? PLACE_AT_TABLE : player.node->position;
-	goal.y = 0.0f;
-
-	glm::vec3 way = goal - chef->position;
-	float distance = glm::length(way);
 	chefWaitTime = std::max(0.0f, chefWaitTime - dt);
 
-	if (chefWaitTime > 0.0f || distance < 0.05f)
+	// He stops in front of the player and hits with the ladle. In the last task he only waits for the recipe
+	bool waitsForRecipe = currentTask == TASK_RECIPE;
+	glm::vec3 place = player.node->position;
+	bool isClose = place.y < LADLE_HEIGHT && getGroundDistance(chef->position, place) < TOUCH_DISTANCE;
+
+	if (isClose && !waitsForRecipe && player.invulnerableTime <= 0.0f)
+	{
+		hurtPlayer(0.5f);
+		chefWaitTime = WAIT_TIME;
+	}
+
+	glm::vec3 goal = waitsForRecipe ? PLACE_AT_TABLE : glm::vec3(place.x, 0.0f, place.z);
+	float distance = getGroundDistance(chef->position, goal);
+
+	if (isClose || chefWaitTime > 0.0f || distance < 0.05f)
 	{
 		standStill();
 		return;
 	}
 
 	// If nothing is between him and the goal he goes straight to it, otherwise from square to square
-	if (getFreeDistance(chef->position + glm::vec3(0.0f, 0.6f, 0.0f), way / distance, distance) >= distance)
+	glm::vec3 direction = (goal - chef->position) / distance;
+	if (getFreeDistance(chef->position + glm::vec3(0.0f, 0.6f, 0.0f), direction, distance) >= distance)
 		nextPlace->position = goal;
-	else if (glm::distance(chef->position, nextPlace->position) < 0.05f)
+	else if (getGroundDistance(chef->position, nextPlace->position) < 0.05f)
 		nextPlace->position = chooseNextPlace(goal);
-	walkTo(nextPlace->position, dt);
 
-	bool touchesPlayer = glm::distance(chef->position, player.node->position) < TOUCH_DISTANCE;
-	if (touchesPlayer && !waitsForRecipe && player.invulnerableTime <= 0.0f)
-	{
-		hurtPlayer(0.5f);
-		chefWaitTime = WAIT_TIME;
-	}
+	walkTo(nextPlace->position, dt);
+	obstacles.back() = getChefBox();
 }
