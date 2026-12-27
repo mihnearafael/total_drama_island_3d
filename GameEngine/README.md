@@ -37,7 +37,7 @@ Win and you are the Total Drama Island Champion, with a rank from C to S. Marshm
 | E | Take, use, start a catapult |
 | I | Inventory: look at an item, hold it, use it |
 | F5, F9 | Save, load |
-| Esc | Pause |
+| Esc | Pause: go on, go back to the last checkpoint, save, load, menu, quit |
 
 Gwen is the normal game. With Duncan the traps, the barrels and Chef are 20% faster.
 
@@ -56,6 +56,7 @@ The engine from the course is in `Camera`, `Globals`, `Model`, `Shaders`, `Textu
 | `Scene/lights` | Sun, moon, torches and lamps, one spotlight | Lab 9, Lecture 9 |
 | `Scene/resources` | Loads shaders, models and textures, one model in each frame of the loading screen | Labs 7 and 10 |
 | `Scene/terrain` | The mountains, made with the wave formula | Lab 10 |
+| `Scene/sea` | The grid of points that the waves move | Lab 10, GPU Gems chapter 1 |
 | `Scene/trails`, `Scene/platforms` | The trials: walls, torches, checkpoints, catapults, platforms and rafts | Lab 5 |
 | `Scene/camp`, `Scene/scenery` | The camp, the plants and the animals | Labs 5 and 10 |
 | `Scene/kitchen` | The six rooms of Chef's house | Labs 7 and 10 |
@@ -79,10 +80,26 @@ Each kind of behaviour has its own shaders in `Shaders/GLSL` (Labs 3 and 9):
 | `Simple` | Objects with textures and light |
 | `Light` | Things that shine, like the sun |
 | `Mountain` | The ground: sand, grass, rock and snow, mixed by height |
-| `Water` | The sea and the lagoon |
+| `Water` | The waves of the sea and of the lagoon, foam at the shore |
+| `Sky` | The skybox: clouds by day, stars by night |
 | `Flag` | Cloth that waves in the wind |
 | `Item` | Things that float and turn until you take them |
 | `Flame` | Fire |
+
+## How the water works
+
+The sea uses **Gerstner waves**, from chapter 1 of GPU Gems (the link in the homework). The code is in `WaterVertexShader.vert`.
+
+- In a simple sine wave, a point of the water only goes up and down: `y = A * sin(w * (D · (x, z)) + φ * t)`. The hills of the island use a formula of this kind too.
+- In a Gerstner wave, the point also goes back and forth with the cosine, so it moves on a small circle: `(x, z) += Q * A * D * cos(w * (D · (x, z)) + φ * t)`. The points gather at the top of the wave. That is why the tops are sharp and the valleys are wide, like on a real sea.
+- **The letters:** `A` is the amplitude, `D` the direction, `L` the length from top to top, `S` the speed, `w = 2π / L` the frequency, `φ = S * w` the phase, `t` the time. `Q` says how sharp the tops are.
+- We add four waves with different directions and lengths, so the pattern does not repeat in a visible way.
+- The normal for the light comes from the slope of the same four waves.
+- Every point knows how deep the water is there. In deep water the waves are high, in the lagoon and at the beach they are low, and where the depth is almost 0 there is foam.
+
+## How the sky works
+
+The skybox is a large cube with the camera always in its middle. Its six pictures are a cubemap, which is read with a direction instead of texture coordinates. There are two cubemaps, one for the day and one for the night, and the shader mixes them while the sun goes up and down.
 
 ## What we did not make ourselves
 
