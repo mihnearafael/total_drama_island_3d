@@ -37,6 +37,7 @@
     <ClCompile Include="Source\Scene\resources.cpp" />
     <ClCompile Include="Source\Scene\scene.cpp" />
     <ClCompile Include="Source\Scene\scenery.cpp" />
+    <ClCompile Include="Source\Scene\sea.cpp" />
     <ClCompile Include="Source\Scene\terrain.cpp" />
     <ClCompile Include="Source\Scene\trails.cpp" />
     <ClCompile Include="Source\Shaders\shader.cpp" />
@@ -61,6 +62,8 @@
     <None Include="Source\Shaders\GLSL\MountainVertexShader.vert" />
     <None Include="Source\Shaders\GLSL\SimpleFragmentShader.frag" />
     <None Include="Source\Shaders\GLSL\SimpleVertexShader.vert" />
+    <None Include="Source\Shaders\GLSL\SkyFragmentShader.frag" />
+    <None Include="Source\Shaders\GLSL\SkyVertexShader.vert" />
     <None Include="Source\Shaders\GLSL\WaterFragmentShader.frag" />
     <None Include="Source\Shaders\GLSL\WaterVertexShader.vert" />
   </ItemGroup>
@@ -96,6 +99,7 @@
     <ClInclude Include="Source\Scene\resources.hpp" />
     <ClInclude Include="Source\Scene\scene.hpp" />
     <ClInclude Include="Source\Scene\scenery.hpp" />
+    <ClInclude Include="Source\Scene\sea.hpp" />
     <ClInclude Include="Source\Scene\terrain.hpp" />
     <ClInclude Include="Source\Scene\trails.hpp" />
     <ClInclude Include="Source\Shaders\shader.hpp" />

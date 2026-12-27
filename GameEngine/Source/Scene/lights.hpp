@@ -21,6 +21,7 @@ extern std::vector<PointLight> pointLights;
 extern glm::vec3 ambientColor;
 extern glm::vec3 skyColor;
 extern bool isNight;
+extern float daylight;			// 0 = night, 1 = day
 extern float fireStrength;		// 1 in the dark, less in the light of the day
 
 // A lamp with a cone of light: the flashlight of the player or the lamp above the table

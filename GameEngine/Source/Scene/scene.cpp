@@ -115,7 +115,7 @@ void drawScene()
 
 	// The values that are the same for every object
 	for (Shader* shader : { simpleShader.get(), lightShader.get(), itemShader.get(), flameShader.get(),
-		flagShader.get(), mountainShader.get(), waterShader.get() })
+		flagShader.get(), mountainShader.get(), waterShader.get(), skyShader.get() })
 	{
 		shader->use();
 		glUniform1f(glGetUniformLocation(shader->getId(), "time"), (float)gameTime);

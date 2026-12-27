@@ -163,3 +163,31 @@ GLuint LoadTexture(const char* imageFilePath)
 
 	return textureID;
 }
+
+// The order of the sides is the order of OpenGL: right, left, top, bottom, front, back.
+// OpenGL starts these pictures at the top and a BMP file starts at the bottom, so the files are upside down
+void LoadCubemap(const std::string& name)
+{
+	GLuint textureID;
+	glGenTextures(1, &textureID);
+	glBindTexture(GL_TEXTURE_CUBE_MAP, textureID);
+
+	const char* sides[] = { "right", "left", "top", "bottom", "front", "back" };
+	for (int i = 0; i < 6; i++)
+	{
+		std::string path = name + "_" + sides[i] + ".bmp";
+		ImageUtils::ImageData* imageData = ImageUtils::loadImageData(path.c_str());
+		glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
+			0, GL_RGB, imageData->width, imageData->height, 0,
+			GL_BGR, GL_UNSIGNED_BYTE, imageData->data.data());
+		delete imageData;
+	}
+
+	// CLAMP_TO_EDGE and seamless: no lines between the sides
+	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+}

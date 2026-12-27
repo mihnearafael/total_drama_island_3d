@@ -146,6 +146,9 @@
     <ClCompile Include="Source\Scene\scenery.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Scene\sea.cpp">
+      <Filter>Source\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Scene\terrain.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
@@ -268,6 +271,9 @@
     <ClInclude Include="Source\Scene\scenery.hpp">
       <Filter>Source\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Scene\sea.hpp">
+      <Filter>Source\Scene</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Scene\terrain.hpp">
       <Filter>Source\Scene</Filter>
     </ClInclude>
@@ -346,6 +352,12 @@
       <Filter>Source\Shaders\GLSL</Filter>
     </None>
     <None Include="Source\Shaders\GLSL\SimpleVertexShader.vert">
+      <Filter>Source\Shaders\GLSL</Filter>
+    </None>
+    <None Include="Source\Shaders\GLSL\SkyFragmentShader.frag">
+      <Filter>Source\Shaders\GLSL</Filter>
+    </None>
+    <None Include="Source\Shaders\GLSL\SkyVertexShader.vert">
       <Filter>Source\Shaders\GLSL</Filter>
     </None>
     <None Include="Source\Shaders\GLSL\WaterFragmentShader.frag">

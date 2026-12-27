@@ -55,7 +55,6 @@ void calculateTerrain()
 std::unique_ptr<Mesh> createTerrain()
 {
 	std::vector<Vertex> vertices;
-	std::vector<int> indices;
 
 	for (int i = 0; i <= SQUARES; i++)
 	{
@@ -72,19 +71,26 @@ std::unique_ptr<Mesh> createTerrain()
 		}
 	}
 
-	// Two triangles for each square. The cut goes from its first corner to the opposite one
-	for (int i = 0; i < SQUARES; i++)
+	return std::make_unique<Mesh>(vertices, getGridIndices(SQUARES), std::vector<Texture>());
+}
+
+// The cut of each square goes from its first corner to the opposite one
+std::vector<int> getGridIndices(int squares)
+{
+	std::vector<int> indices;
+
+	for (int i = 0; i < squares; i++)
 	{
-		for (int j = 0; j < SQUARES; j++)
+		for (int j = 0; j < squares; j++)
 		{
-			int first = i * (SQUARES + 1) + j;
-			int next = first + SQUARES + 1;		// the neighbour along Ox
+			int first = i * (squares + 1) + j;
+			int next = first + squares + 1;		// the neighbour along Ox
 			for (int index : { first, next + 1, next, first, first + 1, next + 1 })
 				indices.push_back(index);
 		}
 	}
 
-	return std::make_unique<Mesh>(vertices, indices, std::vector<Texture>());
+	return indices;
 }
 
 // The feet must be on the same triangles that are drawn, so this finds the right one and the height on it

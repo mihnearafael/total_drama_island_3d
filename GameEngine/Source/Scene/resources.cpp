@@ -17,6 +17,7 @@ std::unique_ptr<Shader> flameShader;
 std::unique_ptr<Shader> flagShader;
 std::unique_ptr<Shader> mountainShader;
 std::unique_ptr<Shader> waterShader;
+std::unique_ptr<Shader> skyShader;
 
 static std::map<std::string, Model> models;
 static std::map<std::string, unsigned int> textureIds;
@@ -24,6 +25,23 @@ static std::map<std::string, unsigned int> textureIds;
 // The models that the current scene needs, and how many of them are ready
 static std::vector<Model*> neededModels;
 static size_t readyModels = 0;
+
+// The skybox by day and by night. The two cubemaps have their own texture units, so they stay there as long as the program runs
+static void loadSky()
+{
+	const int DAY_UNIT = 8;
+	const int NIGHT_UNIT = 9;
+
+	glActiveTexture(GL_TEXTURE0 + DAY_UNIT);
+	LoadCubemap("Resources/Textures/sky_day");
+	glActiveTexture(GL_TEXTURE0 + NIGHT_UNIT);
+	LoadCubemap("Resources/Textures/sky_night");
+	glActiveTexture(GL_TEXTURE0);
+
+	skyShader->use();
+	glUniform1i(glGetUniformLocation(skyShader->getId(), "daySky"), DAY_UNIT);
+	glUniform1i(glGetUniformLocation(skyShader->getId(), "nightSky"), NIGHT_UNIT);
+}
 
 void loadShaders()
 {
@@ -34,6 +52,8 @@ void loadShaders()
 	flagShader = std::make_unique<Shader>("FlagVertexShader.vert", "SimpleFragmentShader.frag");
 	mountainShader = std::make_unique<Shader>("MountainVertexShader.vert", "SimpleFragmentShader.frag");
 	waterShader = std::make_unique<Shader>("WaterVertexShader.vert", "WaterFragmentShader.frag");
+	skyShader = std::make_unique<Shader>("SkyVertexShader.vert", "SkyFragmentShader.frag");
+	loadSky();
 }
 
 Model* getModel(const std::string& file, const std::string& textures)

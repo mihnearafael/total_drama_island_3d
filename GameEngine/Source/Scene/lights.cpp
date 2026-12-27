@@ -15,6 +15,7 @@ static std::vector<PointLight> closeLights;		// at most MAX_LIGHTS of them, for 
 glm::vec3 ambientColor(0.4f);
 glm::vec3 skyColor(0.45f, 0.75f, 0.95f);
 bool isNight = false;
+float daylight = 1.0f;
 float fireStrength = 1.0f;
 
 glm::vec3 spotPosition(0.0f);
@@ -26,7 +27,7 @@ void updateDayAndNight()
 {
 	float angle = glm::radians(50.0f + 360.0f * (float)(gameTime / DAY_LENGTH));
 	float height = std::sin(angle) + 0.25f;			// + 0.25: the day is longer than the night
-	float day = glm::smoothstep(-0.15f, 0.25f, height);		// 0 = night, 1 = day
+	daylight = glm::smoothstep(-0.15f, 0.25f, height);
 	float sunset = std::max(0.0f, 1.0f - std::abs(height - 0.1f) / 0.35f);
 
 	glm::vec3 sunDirection = glm::normalize(glm::vec3(std::cos(angle), height, 0.45f));
@@ -36,11 +37,11 @@ void updateDayAndNight()
 
 	// The real sun is so far away that it seems to move with us, so its distance to the camera is always the same
 	lightPos = camera.position + sunDirection * SUN_DISTANCE;
-	fireStrength = glm::mix(1.0f, 0.35f, day);
-	lightColor = glm::mix(glm::vec3(0.26f, 0.32f, 0.52f), glm::vec3(0.72f, 0.66f, 0.55f), day);
-	ambientColor = glm::mix(glm::vec3(0.20f, 0.23f, 0.36f), glm::vec3(0.42f, 0.43f, 0.46f), day);
+	fireStrength = glm::mix(1.0f, 0.35f, daylight);
+	lightColor = glm::mix(glm::vec3(0.26f, 0.32f, 0.52f), glm::vec3(0.72f, 0.66f, 0.55f), daylight);
+	ambientColor = glm::mix(glm::vec3(0.20f, 0.23f, 0.36f), glm::vec3(0.42f, 0.43f, 0.46f), daylight);
 
-	skyColor = glm::mix(glm::vec3(0.03f, 0.05f, 0.14f), glm::vec3(0.45f, 0.75f, 0.95f), day);
+	skyColor = glm::mix(glm::vec3(0.03f, 0.05f, 0.14f), glm::vec3(0.45f, 0.75f, 0.95f), daylight);
 	skyColor = glm::mix(skyColor, glm::vec3(0.95f, 0.55f, 0.32f), sunset * 0.7f);
 }
 
@@ -106,6 +107,8 @@ void sendLights(Shader& shader)
 	glUniform3fv(glGetUniformLocation(id, "lightColor"), 1, glm::value_ptr(lightColor));
 	glUniform3fv(glGetUniformLocation(id, "ambientColor"), 1, glm::value_ptr(ambientColor));
 	glUniform3fv(glGetUniformLocation(id, "skyColor"), 1, glm::value_ptr(skyColor));
+
+	glUniform1f(glGetUniformLocation(id, "daylight"), daylight);
 
 	glUniform1i(glGetUniformLocation(id, "pointCount"), count);
 	if (count > 0)

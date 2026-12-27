@@ -11,6 +11,7 @@
 #include "platforms.hpp"
 #include "scene.hpp"
 #include "scenery.hpp"
+#include "sea.hpp"
 #include "terrain.hpp"
 #include "trails.hpp"
 
@@ -78,6 +79,10 @@ void buildCamp()
 	ground->shader = mountainShader.get();
 	ground->model->mesh = createTerrain();
 
+	Node* sky = addObject(environment, "Sky", "sky", "", camera.position);
+	sky->shader = skyShader.get();
+	sky->scale = glm::vec3(600.0f);
+
 	Node* sun = addObject(environment, "Sun", "sphere", "", lightPos);
 	sun->shader = lightShader.get();
 	sun->scale = lightScale * 2.0f;
@@ -119,9 +124,9 @@ void buildCamp()
 	Node* megaphone = addObject(chris->find("RightArm"), "Megaphone", "megaphone", "camp", glm::vec3(0.05f, -0.55f, 0.1f), 0.0f, SOLID);
 	megaphone->rotation.x = 125.0f;
 
-	Node* surface = addObject(water, "Sea", "plane", "", glm::vec3(0.0f, WATER_LEVEL, 0.0f));
+	Node* surface = addObject(water, "Surface", "sea", "", glm::vec3(0.0f, WATER_LEVEL, 0.0f));
 	surface->shader = waterShader.get();
-	surface->scale = glm::vec3(13.0f, 1.0f, 13.0f);
+	surface->model->mesh = createSea();
 	surface->color = glm::vec3(0.09f, 0.55f, 0.65f);
 
 	updateCamp();
@@ -131,6 +136,7 @@ void updateCamp()
 {
 	updateDayAndNight();
 
+	environment->find("Sky")->position = camera.position;
 	Node* sun = environment->find("Sun");
 	sun->position = lightPos;
 	sun->color = isNight ? glm::vec3(0.85f, 0.90f, 1.0f) : glm::vec3(1.0f, 0.90f, 0.55f);

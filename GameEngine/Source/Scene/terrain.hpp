@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
 #include "../Model/mesh.hpp"
 
@@ -12,6 +13,9 @@ void calculateTerrain();
 
 // The ground as a mesh, made of the calculated heights
 std::unique_ptr<Mesh> createTerrain();
+
+// Two triangles for each square of a grid whose vertices are stored line after line
+std::vector<int> getGridIndices(int squares);
 
 // Height of the ground at a place, exactly as it is drawn
 float getTerrainHeight(float x, float z);

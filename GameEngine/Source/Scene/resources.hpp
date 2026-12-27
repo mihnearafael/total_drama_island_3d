@@ -22,6 +22,7 @@ extern std::unique_ptr<Shader> flameShader;		// fire
 extern std::unique_ptr<Shader> flagShader;		// waving cloth
 extern std::unique_ptr<Shader> mountainShader;	// terrain
 extern std::unique_ptr<Shader> waterShader;		// sea and lagoon
+extern std::unique_ptr<Shader> skyShader;		// the skybox
 
 void loadShaders();
 
