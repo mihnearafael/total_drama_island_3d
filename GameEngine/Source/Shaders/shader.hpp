@@ -23,7 +23,6 @@ class Shader
 		{
 			id = LoadShaders(vertexShaderFilePath, fragmentShaderFilePath);
 		};
-		~Shader() {};
 
 		void use();
 		int getId();

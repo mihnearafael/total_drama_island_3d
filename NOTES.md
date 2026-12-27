@@ -18,11 +18,12 @@ Short names used below:
 - If the sources disagree: v2 PDF, then baseline, then labs, then old repo.
 - The 2D part, the old 3D version, the labs and the original baseline are never changed.
 - Only what is important, close to the lab and course materials, without a huge amount of code.
-- The story: six tasks in a fixed order, without the extras of the newer README.
+- The story: six tasks in a fixed order.
+- Extras of the newer README are welcome if they are cool and cheap. In: sprint, double jump, marshmallows and a final rank, heart pickups, immunity idols, swinging and spinning traps, random recipe order. Out (too much code): moving rafts, falling planks, ferry, lift, crabs, grease, meatballs, stamina, confession cam, diving bonus, hearts from the beach flags.
 - Falling into water costs a full heart, Chef's touch half a heart.
 - The engine changes B1 to B9 are allowed, in our copy.
 - One commit per finished step, on the local branch `game-3d`. Nothing is pushed.
-- AI help with code: the team answered yes.
+- AI help with code: the team decided yes. v2 only says that AI is allowed for art (R28); it has no sentence against AI for code.
 
 ## 2. Where everything is
 
@@ -226,11 +227,11 @@ Two READMEs exist: the one submitted with Part 1 (commit `c94258a`) and a newer 
 | Places | "different parts of the island" | Barrel Alley, Lagoon, Mountain, Dock of Shame | The names of the newer one |
 | Key | Hidden | Beside the totem pole | Beside the totem pole |
 | Ingredients | Not named | Tomato, cheese, fish, egg, carrot | These five |
-| Recipe order | Shown on the screen | Random, on a blackboard | Fixed order, shown on the screen |
+| Recipe order | Shown on the screen | Random, on a blackboard | Random, shown on the screen |
 | Falling into water | Not said. The 2D game takes a full heart | Half a heart | A full heart, like the 2D game |
 | Chef | Follows and keeps an eye on the player | His ladle also takes half a heart | Half a heart |
 | Beach flags | Better room and food, "do not change the main objectives" | 3, 4 or 5 hearts | One sentence in the story, always 3 hearts: the two parts are separate programs |
-| Extras | None | See the end of section 8 | None |
+| Extras | None | See the end of section 8 | Only the cheap ones, see section 1 |
 
 **The six tasks**
 

@@ -1,7 +1,6 @@
-#pragma once
 // Standard headers
-#include <stdio.h>
-#include <stdlib.h>
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
 
 // GLEW and GLFW

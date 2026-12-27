@@ -16,10 +16,12 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/Bin)
 
 # Find source files (they are all in this folder)
 file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS ${SRC_DIR}/*.cpp)
+if(NOT MSVC)
+    add_compile_options(-Wall -Wdeprecated -Wdeprecated-copy-dtor)
+endif()
 add_executable(${PROJECT_NAME} ${SRC_FILES})
 
 # Set compiler warnings / colors
-add_compile_options(-Wall -Wno-deprecated -g)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     add_compile_options(-fansi-escape-codes -fcolor-diagnostics)
 endif()

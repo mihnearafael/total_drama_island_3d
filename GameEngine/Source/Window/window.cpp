@@ -30,12 +30,10 @@ void Window::init()
 		std::cout << "Successfully initialized glfw." << std::endl;
 	}
 
-	#ifdef __APPLE__
-		glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-		glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-		glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-		glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
-	#endif
+	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+	glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 
 	window = glfwCreateWindow(width, height, name.c_str(), NULL, NULL);
 
@@ -54,6 +52,7 @@ void Window::init()
 	glfwSetMouseButtonCallback(window, Window::mouseButtonCallback);
 	glfwSetCursorPosCallback(window, Window::cursorPositionCallback);
 
+	glewExperimental = GL_TRUE;
 	if (glewInit() != GLEW_OK)
 	{
 		std::cout << "Error initializing glew!" << std::endl;

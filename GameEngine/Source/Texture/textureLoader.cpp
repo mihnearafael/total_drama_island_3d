@@ -1,8 +1,6 @@
-#pragma once
 
-#include <cerrno>
 #include <cstdio>
-#include <cstring>
+#include <fstream>
 #include <iostream>
 #include <algorithm>
 #include <cctype>
@@ -45,14 +43,14 @@ namespace ImageUtils
 			unsigned int imageSize;
 			unsigned int width, height;
 
-			std::FILE* file = std::fopen(imageFilePath, "rb");
+			std::ifstream file(imageFilePath, std::ios::binary);
 			if (!file)
 			{
-				std::cerr << imageFilePath << " could not be opened: " << std::strerror(errno) << ".\n";
+				std::cerr << imageFilePath << " could not be opened.\n";
 				ImageUtils::gracefulExit();
 			}
 
-			if (std::fread(header, 1, bmpHeaderSize, file) != bmpHeaderSize)
+			if (!file.read((char*)header, bmpHeaderSize))
 			{
 				std::cerr << "Not a correct BMP file.\n";
 				ImageUtils::gracefulExit();
@@ -81,8 +79,7 @@ namespace ImageUtils
 
 			ImageData* imageData = new ImageData;
 			imageData->data.resize(imageSize);
-			std::fread(imageData->data.data(), 1, imageSize, file);
-			std::fclose(file);
+			file.read((char*)imageData->data.data(), imageSize);
 
 			imageData->width = width;
 			imageData->height = height;
@@ -145,7 +142,7 @@ namespace ImageUtils
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
 
 		glGenerateMipmap(GL_TEXTURE_2D);
 
