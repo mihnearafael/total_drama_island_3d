@@ -281,6 +281,8 @@ static glm::vec3 nextPoint(glm::vec3 from, glm::vec3 goal)
 	}
 	// Look some cells ahead, but only along a straight free line
 	glm::vec3 start(from.x, 0, from.z), target = centerOf(c);
+	// Already in the middle of this cell: go to the next one, also if the straight line to it passes a corner. Otherwise the bot runs back and forth here
+	if (glm::distance(start, target) < 0.1f && nextCell[c.x * SIZE + c.y].x != -1) target = centerOf(nextCell[c.x * SIZE + c.y]);
 	for (int i = 0; i < 16 && c != plannedGoal; i++)
 	{
 		c = nextCell[c.x * SIZE + c.y];

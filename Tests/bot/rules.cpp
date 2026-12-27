@@ -353,7 +353,11 @@ static void useWithMouse(int item)
 	step(); step();
 	check(click(std::string("##") + ITEMS[item].name), "the item is not in the inventory window");
 	step();
+	bool staysOpen = currentTask == TASK_RECIPE;		// ten ingredients one after the other
 	check(click("Use"), "no Use button");
+	check((gameState == INVENTORY) == staysOpen || gameState == WON, "the inventory is not open only at the recipe");
+	step();
+	if (gameState == INVENTORY) tap(GLFW_KEY_I);
 	step();
 }
 
