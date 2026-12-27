@@ -1,8 +1,12 @@
 # The test program: all the sources of the game plus the bot, which replaces the clock, the keyboard and the mouse.
 # The list of sources comes from GameEngine.vcxproj, so a file that is missing there is noticed here.
+# Build: cmake -S Tests -B Tests/Build && cmake --build Tests/Build      (-DSANITIZE=ON also checks the memory)
 cmake_minimum_required(VERSION 3.15)
 project(Bot LANGUAGES CXX)
 option(SANITIZE "Check memory and undefined behaviour" OFF)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE RelWithDebInfo)
+endif()
 
 set(GAME ${CMAKE_SOURCE_DIR}/../GameEngine)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${GAME}/GameEngine.vcxproj)
@@ -30,6 +34,11 @@ target_link_libraries(bot PRIVATE OpenGL::GL glfw GLEW::GLEW Threads::Threads)
 foreach(NAME glfwPollEvents glfwWaitEvents glfwGetTime glfwSwapBuffers glfwSwapInterval glfwGetCursorPos glDrawElements glClear)
     target_link_options(bot PRIVATE -Wl,--wrap=${NAME})
 endforeach()
+# The program reads the shaders and the resources from its own folder
+file(GLOB SHADERS CONFIGURE_DEPENDS ${GAME}/Source/Shaders/GLSL/*)
+add_custom_target(resources ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SHADERS} $<TARGET_FILE_DIR:bot>
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${GAME}/Resources $<TARGET_FILE_DIR:bot>/Resources)
 if(SANITIZE)
     target_compile_options(bot PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS)
     target_link_options(bot PRIVATE -fsanitize=address,undefined)
