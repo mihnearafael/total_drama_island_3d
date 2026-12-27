@@ -1,0 +1,419 @@
+# Notes from Step 1
+
+What we learned from the assignment, the engine, the labs and the old repo, and the plan built on it.
+For the team. This file stays outside the submission folder. The requirement numbers (R1 to R118) are in `REQUIREMENTS.md`.
+
+**The plan in sections 11 to 14 was approved on 27 December 2026.**
+
+Short names used below:
+
+- `OLD` = `/home/mihnea-rafael/repos/Total-Drama-Island-The-Final-Challenge---Project-ECG`
+- `COURSE` = `/home/mihnea-rafael/Documents/University/Year 3/Semester 1/Computer Graphics`
+- `DOWNLOADS` = `/home/mihnea-rafael/Downloads`
+
+## 1. Decisions already made
+
+- Only the v2 PDF counts. The older PDF that looks like it is ignored.
+- Only Gwen and Duncan. Maria and Mihnea are not in the 3D game.
+- If the sources disagree: v2 PDF, then baseline, then labs, then old repo.
+- The 2D part, the old 3D version, the labs and the original baseline are never changed.
+- Only what is important, close to the lab and course materials, without a huge amount of code.
+- The story: six tasks in a fixed order, without the extras of the newer README.
+- Falling into water costs a full heart, Chef's touch half a heart.
+- The engine changes B1 to B9 are allowed, in our copy.
+- One commit per finished step, on the local branch `game-3d`. Nothing is pushed.
+- AI help with code: the team answered yes.
+
+## 2. Where everything is
+
+| Material | Path |
+| --- | --- |
+| Assignment | `DOWNLOADS/v2.pdf` (7 pages) |
+| Baseline | `DOWNLOADS/GameEngine.zip`. The same file is in `COURSE/Labs/Original zips/`, and unpacked in `COURSE/Labs/Lab 10 - GameEngine (unmodified download)/` |
+| Not the baseline | `COURSE/Project - 3D RPG Game/GameEngine (project working copy, started from Lab 10)/`: it already has changes (Lab 10 homework) |
+| Lab PDFs | `DOWNLOADS/Lab1_ACG.pdf` to `Lab5_ACG.pdf`, `Lab6_CG.pdf`, `Lab7_ACG.pdf` to `Lab10_ACG.pdf`, `Lab11_ACG_Unity.pdf`, `Lab12_ACG_Unity.pdf` |
+| Lab code | `DOWNLOADS/LabN_OpenGL.zip` (Visual Studio) and `LabN_OpenGL_multiplatform.zip` for labs 1 to 7 and 9. The Visual Studio version of Lab 1 is `Lab1_ACG.zip` |
+| Our own solved labs | `COURSE/Labs/Lab 06 - OpenGL multiplatform (code)/`, the same for Lab 07 and Lab 09, and the Lab 10 shaders in the project working copy above |
+| Lectures | `DOWNLOADS/Graphics2-MathPrelim.pptx` to `Graphics13-3DObjectRepresentations.pptx`, `COURSE/Lectures/Lecture 01 - Introduction.pptx` |
+| Syllabus | `DOWNLOADS/Elements_Of_Computer_Graphics_2026_Stanica_Iulia_Cristina.docx` |
+| 2D part | `OLD`, commit `c94258a` (branch `readme-controls`). The submitted `/home/mihnea-rafael/repos/TotalDramaIsland_Part1.zip` has the same `Source` folder |
+| Old 3D version | `OLD`, only as uncommitted files. Never run `git clean`, `checkout`, `stash` or `reset` there: that would destroy it |
+
+Lab 13 has not been taught yet. Lab 12 announces its topic: animations and characters that move by themselves.
+
+## 3. Versions
+
+| What | Version |
+| --- | --- |
+| Language | C++17 (CMake file). The Visual Studio project sets no version, so it uses the C++14 default |
+| Project | Visual Studio 2022 (toolset v143), Win32. CMake 3.15 or newer |
+| OpenGL | 3.3 core, `#version 330 core` in every shader of the baseline, the labs and the old repo |
+| GLFW | 3.2.1 |
+| GLEW | 1.9.0, header and DLL |
+| GLM | 0.9.4.3. `glm::rotate` and `glm::perspective` take **degrees** in this version |
+| freeglut | 2.8.0.1, shipped with the engine but never used |
+| Dear ImGui (planned) | 1.93.1, MIT license |
+
+The baseline, all labs and the old repo use the same library versions.
+
+## 4. Baseline
+
+### What each file does
+
+| File in `GameEngine/Source` | What it gives us |
+| --- | --- |
+| `main.cpp` | Demo scene. W, S, A, D, R, F move the camera, the arrows rotate it, Esc closes. Passes `MVP`, `model`, `lightColor`, `lightPos`, `viewPos` to the shaders |
+| `Window/window.cpp` | Window, OpenGL context, keyboard and mouse state, resize callback |
+| `Camera/camera.cpp` | Position, view direction, up, right. Forward, back and `rotateOx` work. `translateUp`, `Down`, `Left`, `Right` and `rotateOy` are empty: they are the Lab 6 task |
+| `Globals/globals.cpp` | The global window (800 x 800), camera, light values, `deltaTime` |
+| `Model/mesh.cpp` | `Mesh` with VAO, VBO and IBO. Binds textures as `texture_diffuse1`, `texture_diffuse2`, so our samplers must have these names |
+| `Model/objLoader.hpp` | Reads OBJ files |
+| `Texture/textureLoader.cpp` | Reads 24-bit BMP files |
+| `Shaders/shader.cpp`, `shaderLoader.cpp` | Compiles and links a shader pair |
+| `Shaders/GLSL/` | `Simple*` shows a texture, `Light*` is plain white. There is no lighting. Lab 10 says: "The illumination from the previous lab is not present in the GameEngine, feel free to add it." |
+
+Models: `cube.obj`, `plane.obj`, `sphere.obj` (radius 20), `storage_box.obj`, and `plane1.obj`, a grid of 101 x 101 points for the mountains of Lab 10 (its own heights are random, so the shader must set y).
+Textures: `orange.bmp`, `rock.bmp`, `wood.bmp`.
+
+### Changes we need (allowed)
+
+| No. | File | Problem | Fix |
+| --- | --- | --- | --- |
+| B1 | `Model/objLoader.hpp` | Does not compile with GCC 13: `uintmax_t` is unknown | Add `#include <cstdint>` |
+| B2 | `CMakeLists.txt:22` | The flags `-Wall -Wno-deprecated -g` come after `add_executable`, so CMake ignores them: no warnings are on. `-Wno-deprecated` would also hide what we must see | Put `-Wall -Wdeprecated -Wdeprecated-copy-dtor` before `add_executable` (Visual Studio has its own warning level), remove `-Wno-deprecated` |
+| B3 | `main.cpp:3-4`, `shaderLoader.cpp:3,9,10` | `stdio.h`, `stdlib.h`, `string.h` are deprecated in C++17 (Annex D.5) | `<cstdio>`, `<cstdlib>`, `<cstring>` |
+| B4 | `shader.hpp:26` | The empty destructor makes the copy in `Mesh::draw(Shader shader)` deprecated (C++17 Annex D.2) | Delete the empty destructor |
+| B5 | `textureLoader.cpp:48,51` | Visual Studio reports `fopen` and `strerror` as deprecated (warning C4996) | Read the file with `std::ifstream`, as `shaderLoader.cpp` does |
+| B6 | `GameEngine.vcxproj` | Release has no include path, no output folder and the wrong library (`freeglut.lib` instead of `glfw3.lib`), so it should not build. Read in the file, not tried. C++17 is not set | Make Release like Debug, set C++17, list the new files |
+| B7 | `Window/window.cpp:33` | A 3.3 core context is requested only on macOS, so on Windows deprecated calls would go unnoticed | Request 3.3 core, forward compatible, everywhere, with `glewExperimental = true` (Labs 2 to 9 set it) |
+| B8 | `main.cpp:1`, `shaderLoader.cpp:2`, `textureLoader.cpp:1` | `#pragma once` in a .cpp file gives a warning | Delete the line |
+| B9 | `textureLoader.cpp:148` | Mipmaps are created but not used, so far textures flicker | `GL_LINEAR_MIPMAP_LINEAR`, as in Lab 7 |
+
+B1 to B5 and B7 to B9 were tried on a scratch copy, see section 10. B6 can only be tried in Visual Studio.
+
+### Weak points that can crash or freeze
+
+- Minimised window: width and height become 0, the aspect ratio becomes NaN, and `glm::perspective` can stop the program.
+- Started from another folder: a missing shader throws an error nobody catches.
+- A broken shader or texture waits for a key in the console (`getchar`).
+- A missing OBJ file ends the program (`std::terminate`).
+- A broken OBJ file with a wrong vertex number can loop forever (`objLoader.hpp:521`).
+- `deltaTime` has no limit: after a freeze everything jumps.
+- The global `Window` closes OpenGL at exit, so no `Mesh` may be global.
+
+## 5. Nothing deprecated
+
+### The rule, word for word
+
+- Page 2: "You MUST use modern OpenGL for all tasks - 2D and 3D - (this includes shaders, vbo, ibo, vao and so on). Deprecated OpenGL functions (see example below) are not allowed in your code and will lead to the loss of all (or most of) the homework's points!"
+- Page 3: "You MUST keep all modern OpenGL concepts (this includes shaders, vbo, ibo, vao and so on). Deprecated OpenGL functions are not allowed in your code AND WILL LEAD TO LOSING ALL THE 25 POINTS."
+- The example of wrong code: `glBegin( GL_POLYGON )`, `glColor3f`, `glVertex3f`, `glEnd`.
+
+The official list is section E.2 of the OpenGL 3.3 core specification:
+<https://registry.khronos.org/OpenGL/specs/gl/glspec33.core.pdf>
+
+### What we found
+
+| Where | Deprecated | What we use |
+| --- | --- | --- |
+| Baseline | No old OpenGL and no old GLSL. Only B3, B4 and B5 above | The fixes above, if allowed |
+| Labs 1 to 9 | `stdio.h`, `stdlib.h`, `string.h` | `<cstdio>`, `<cstdlib>`, `<cstring>` |
+| Lab 2 starter code (`main.cpp:117`, multiplatform `Source/main.cpp:125`) | Draws without a VAO | The engine's `Mesh`, which has one |
+| Lab 9, Visual Studio version (`main.cpp:232, 258`), and a Lab 7 slide | `GL_QUADS` | Triangles with an index buffer, as in the multiplatform Lab 9 |
+| An early draft of our 2D game (`COURSE/Labs/Original zips/Lab4 - OpenGL-3 2.zip`, `main.cpp:184`) | `glLineWidth(6.0f)`: lines wider than 1 | Not in the submitted 2D code. We draw no wide lines |
+| 2D part and old 3D version | Only the three C headers (`main.cpp`, `shaderLoader.cpp`) | As above |
+| GLM 0.9.4.3 | Headers that call themselves deprecated: `gtx/constants`, `reciprocal`, `epsilon`, `noise`, `random`, `ulp`, `unsigned_int` | We do not include them |
+| Dear ImGui | Old names kept for compatibility | Compiled with `IMGUI_DISABLE_OBSOLETE_FUNCTIONS`, so they do not exist |
+
+### How we check it
+
+1. A strict 3.3 core, forward-compatible context, with `glGetError` after every frame: there the deprecated functions give errors.
+2. Warnings: g++ and clang with `-Wdeprecated`, plus Microsoft's list of deprecated functions through a Windows cross-build.
+3. A script that searches the code and shaders for the 782 names removed from core, the partial rules of section E.2, old GLSL, and C++ features deprecated in C++17.
+
+## 6. Labs
+
+| Lab | Teaches | We use it for |
+| --- | --- | --- |
+| 1 | Window, main loop | Already in the engine |
+| 2 | VBO, VAO, IBO | `Mesh` |
+| 3 | Shaders, uniforms, transforms | Every shader |
+| 4 | Keyboard and mouse, resize | Controls |
+| 5 | Model, view, projection, light source shader, solar system (nested transforms) | Rolling barrels, Chef, scene graph |
+| 6 | Camera, `deltaTime`, `lookAt`, rotation around Ox and Oy, bonus: camera that follows a cube | Player and third-person camera |
+| 7 | Textures, wrapping, mipmaps, mixing two textures | Sand, grass and rock on the terrain, every object |
+| 8 | GLSL on ShaderToy | Not needed |
+| 9 | Phong lighting, new pair of shaders per behaviour, bonus: spotlight | Lights |
+| 10 | The engine, OBJ files, mountains with the wave formula, bonus: moving water, models made with AI | Terrain, scenes, water |
+| 11 (Unity) | Hierarchy, child objects | Idea for the scene graph |
+| 12 (Unity) | Colliders, triggers, gravity, UI, main menu, loading a scene | Idea for physics, tasks, menu, loading |
+
+Mistakes in the lab code that we do not copy: Lab 9 sends `lightColor` after drawing the cubes and reads a `vec3` as a `vec4`; some slides use `glm::radians`, but this GLM version wants degrees.
+
+**Not covered by the labs in OpenGL:** GUI, inventory, save and load, the follower, 3D collisions, loading screen, several lights at once, cubemap skybox, octree, Gerstner waves, sound.
+
+Useful lectures: 9 (several lights, attenuation, spotlight), 12 (game loop, AI), 13 (hierarchy on slides 26-27, octrees on slides 37-46).
+
+## 7. The 2D part
+
+Based on the Lab 4 project. Window 1024 x 768. States: menu, playing, game over, win.
+
+**Main loop** (`Source/main.cpp`): read the keys, limit the frame time to 0.05 s, `updateGame`, `drawGame`.
+
+| Rule | Value | File and line at commit `c94258a` |
+| --- | --- | --- |
+| Constants | see the table in section 12 | `Source/Game/Game.cpp:18-36` |
+| Hit by speed: 1.0 or more takes a full heart, less takes half | `damageForSpeed` | `Source/Game/Game.cpp:114` |
+| 1.5 s without damage after a hit, small hop | `hurtPlayer` | `Source/Game/Game.cpp:119` |
+| Duncan: barrels 20% faster and more often | `getBarrelSpeed`, `getBarrelInterval` | `Source/Game/Game.cpp:129, 134` |
+| Movement: first x, then y. Platforms can be jumped through from below | `updatePlayer` | `Source/Game/Game.cpp:198` |
+| Barrels roll left, fall into pits, break on a hit | `updateBarrels`, `checkCollisions` | `Source/Game/Game.cpp:261, 321` |
+| Spikes: walking through takes half a heart, falling on them a full one | `checkCollisions` | `Source/Game/Game.cpp:321` |
+| Water always takes a full heart and returns the player to the last safe place | `updateGame` | `Source/Game/Game.cpp:367` |
+| Three stages, longer and faster each time | `loadLevel` | `Source/Level/Level.cpp:52` |
+| Waving flag (sine wave) | `drawWavingCloth` | `Source/Level/Level.cpp:171` |
+| Menu with Gwen and Duncan, best and last flags | `drawMenu` | `Source/Menu/Menu.cpp:55` |
+
+- Win: reach the end of stage 3. Lose: no hearts left. Both screens return to the menu with Enter or a click.
+- Flags are optional: 3 in each stage. Red = Killer Bass, blue = Screaming Gophers, gold = Chris.
+- Its two mechanics are **avoiding rolling barrels** and **collecting flags**. Both must be in the 3D game (R39).
+- Colours to keep: red (0.88, 0.16, 0.16), blue (0.16, 0.38, 0.88), gold (0.98, 0.76, 0.10), sand (0.93, 0.79, 0.48), water (0.09, 0.72, 0.80), wood (0.60, 0.36, 0.17), Gwen purple (0.55, 0.20, 0.75), Duncan green (0.20, 0.70, 0.35).
+
+**Check against the PDF (R23, R35, R37 to R43): nothing is missing.** Small remarks, nothing was changed:
+
+- The barrel turns about 5.7 times slower than it really would. The comment in `Game.cpp:289` says so.
+- The three C headers from the lab are deprecated in C++17. They are not OpenGL functions.
+- The poster is titled "The Game", the README "The Final Challenge".
+
+## 8. The old 3D version
+
+About 8,800 lines in 24 modules, on top of the Lab 4 project. Three chapters: the 2D beach, Camp Wawanakwa, Chef's kitchen.
+
+| Part | How it works | File in `OLD/Source` |
+| --- | --- | --- |
+| Camp | Dock in the south, campfire and totem in the middle, Barrel Alley west, lagoon east, mountain north | `Camp/Camp.cpp:664` `buildCamp` |
+| Kitchen | Room of 28 x 22, five ingredients, pot, Chef | `Kitchen/Kitchen.cpp:327` `buildKitchen` |
+| Terrain | Height function on the CPU, colour per vertex | `Terrain/Terrain.cpp:50` `computeHeight` |
+| Movement | Boxes, small steps of 0.25 units | `World/World.cpp:244` `moveBody` |
+| Player | Run 6.5, sprint 10, double jump | `Player3D/Player3D.cpp:169` `updatePlayer` |
+| Camera | Two angles and a distance, pulled in front of walls | `Camera/Camera.cpp:67` `updateCamera` |
+| Barrels | Same damage idea as in 2D | `Obstacles3D/Rollers.cpp:197` `updateRollers` |
+| Chef | Walks straight at the player, steps aside at furniture | `Kitchen/Kitchen.cpp:441` `updateChef` |
+| Scene change | Black fade of 0.6 s | `Game3D/Game3D.cpp:78` `startChapter` |
+| Screen text | Hearts, task, marker, captions, drawn by hand | `Hud3D/Hud3D.cpp:125` `drawStatus` |
+
+**Works well, keep the idea:** the story flow, the four areas around the camp, the damage rule from 2D, short messages from Chris and Chef, starting each scene from the menu.
+
+**Bugs:**
+
+- The camera goes inside the character, walls and the boat. Cause: `castRay` (`World/World.cpp:309`) ignores a box when the ray already starts inside it, the look target lags behind the player, and the camera never comes closer than 1.2 units.
+- Below 20 FPS the game runs in slow motion, because `main.cpp:439` cuts the frame time to 0.05 s.
+- No crash in 6 random runs. A missing shader stops the program.
+
+**Deprecated:** only the three C headers.
+
+**Does not meet the v2 PDF:** not built on the engine (R24, R44); no textures in the 3D scenes (R53, R54); nothing held in the hand (R66, R99); no inventory button, window or inspecting (R70, R91, R92, R94); the only way to quit is Esc (R73); the flags can be taken in any order, while the tasks should come one by one (R78, R79); no real loading (R85); no scene graph (R98); no save and load (R100, R101); one light, like in the lab (R102).
+
+**More complex than needed:** stamina, double jump, jump buffering, particles, camera shake, crabs, grease, wrecking balls, spinning arms, falling planks, ferry, lift, bounce pads, idols, heart pickups, marshmallows, diving bonus, confession cam, ranks, typewriter text.
+
+## 9. The story
+
+Two READMEs exist: the one submitted with Part 1 (commit `c94258a`) and a newer one on disk in `OLD/README.md`, never committed. Both tell the **same story with the same six tasks**.
+
+| Point | Submitted README | Newer README on disk | Plan |
+| --- | --- | --- | --- |
+| Order of tasks | Strictly one after another | Flags in any order | One after another: the PDF asks for it (R78, R79) |
+| Places | "different parts of the island" | Barrel Alley, Lagoon, Mountain, Dock of Shame | The names of the newer one |
+| Key | Hidden | Beside the totem pole | Beside the totem pole |
+| Ingredients | Not named | Tomato, cheese, fish, egg, carrot | These five |
+| Recipe order | Shown on the screen | Random, on a blackboard | Fixed order, shown on the screen |
+| Falling into water | Not said. The 2D game takes a full heart | Half a heart | A full heart, like the 2D game |
+| Chef | Follows and keeps an eye on the player | His ladle also takes half a heart | Half a heart |
+| Beach flags | Better room and food, "do not change the main objectives" | 3, 4 or 5 hearts | One sentence in the story, always 3 hearts: the two parts are separate programs |
+| Extras | None | See the end of section 8 | None |
+
+**The six tasks**
+
+1. Red flag in Barrel Alley (west). Barrels roll across the path.
+2. Blue flag in the lagoon (east). Barrels on the path to it, then platforms above the water.
+3. Golden flag on the mountain (north). The most dangerous part: the fastest barrels, and spikes.
+4. The key appears beside the totem pole (centre). Take it, put it in the inventory, use it at the door of Chef's cabin.
+5. Collect the five ingredients in the kitchen while Chef follows.
+6. Put the ingredients on the table in the order of the recipe. A wrong one: Chef rejects the attempt and all of them return to the inventory.
+
+Ending: Chef looks for something to complain about, Chris interrupts: "Well, well, well! You survived the beach, collected the flags, made it through Chef's obstacles, and somehow even managed to impress him! I guess there's only one thing left to say..." and the player becomes **Total Drama Island Champion**.
+
+From the poster (`OLD/TotalDramaIslandPoster.png`), all needed in the game (R107): Chef in the kitchen, and in the camp Chris, dock, cabins with orange roofs, totem pole, campfire with rocks, torches, red flag, logs in the water, cliff.
+
+## 10. Checks run in Step 1
+
+All in a scratch folder. The originals were not touched: the 350 files of the old repo still have the same checksums.
+
+| Check | Result |
+| --- | --- |
+| Untouched baseline, g++ 13.3 | Does not compile (B1) |
+| Baseline with B1 fixed, Debug and Release | Compiles, runs, Esc closes with code 0 |
+| Baseline with B1 fixed, strict 3.3 core context, 120 frames | 0 OpenGL errors |
+| Untouched baseline as a 32-bit Windows program, run in Wine | Compiles, runs, Esc closes with code 0 |
+| Baseline with B1 to B5 and B7 to B9, scratch copy | g++ Debug, g++ Release and clang: 0 warnings. 3.3 core context. Same picture as the original |
+| The same copy as a Windows program, with Microsoft's list of deprecated functions switched on | 0 warnings (the untouched baseline: `fopen` and `strerror`) |
+| Baseline in Visual Studio | **Not tested**: Visual Studio does not run on Linux |
+| Dear ImGui with the engine's GLFW and GLEW, strict context, 60 frames | 0 OpenGL errors on Linux; also runs in Wine |
+| Deprecated search: baseline, 2D part, old 3D, labs | Results in section 5 |
+| 2D part | Builds and runs. Menu, stage 1, hits and the losing screen seen. The winning screen was not reached in a run, only read in the code |
+| Old 3D version | Builds and runs. Menu, camp, pause, kitchen, Chef, elimination and restart seen. Not played to the end |
+| 9 random-input runs of 40 s on the two old versions | No crash. The camera bug was found here |
+
+## 11. Plan: folders and files
+
+```
+total_drama_island_3d/
+  GameEngine/          the submission folder: baseline + our code + README.md
+  Tests/               bot, scripts and screenshots, never submitted
+  REQUIREMENTS.md
+  NOTES.md
+```
+
+New files in `GameEngine/Source` (same style as the engine: tabs, camelCase, short functions):
+
+| File | Job |
+| --- | --- |
+| `Game/game` | States: menu, loading, playing, inventory, paused, lost, won. Update order |
+| `Scene/node` | Scene graph: name, position, rotation, scale, mesh, children |
+| `Scene/resources` | Loads models and textures, one per frame while the loading screen is shown |
+| `Scene/camp`, `Scene/kitchen` | Build the two scenes |
+| `Physics/physics` | Boxes, ground height, gravity, collisions |
+| `Player/player` | Movement, jump, hearts, held item |
+| `Enemies/barrels`, `Enemies/chef` | Rolling barrels, the follower |
+| `Tasks/tasks` | Six tasks, texts, distance checks |
+| `Inventory/inventory` | Items in 3D: inspect, hold, use |
+| `Gui/gui` | All Dear ImGui windows |
+| `Save/save` | Text file with the whole state |
+| `Shaders/GLSL/Mountain*`, `Water*`, `Flag*` | Own shaders for terrain, water and cloth. `Skybox*` with the bonus |
+
+Changed engine files: `main.cpp`, `Camera/camera`, `Globals/globals`, `Window/window.cpp`, `Shaders/GLSL/Simple*` and `Light*` (lighting), the files of B1 to B9.
+
+The models and textures are made by a script (AI is allowed for art): OBJ files with few triangles and 24-bit BMP textures, the two formats the engine reads. The Meshy cabin in `COURSE/Project - 3D RPG Game/3D Models/` has 163,040 faces, too many for R56.
+
+## 12. Plan: the numbers
+
+Every length and speed of the 2D game times 5. Times stay the same. So every hit has the same result as in 2D.
+
+| What | 2D | 3D |
+| --- | --- | --- |
+| Player width x height | 0.16 x 0.36 | 0.8 x 1.8 |
+| Running speed | 0.9 | 4.5 |
+| Gravity | -4 | -20 |
+| Jump speed | 2.0 | 10 (2.5 high, 1 s long, 4.5 far) |
+| Hop after a hit | 1.0 | 5 |
+| Barrel radius | 0.08 | 0.4 |
+| Barrel speed: alley, path to the lagoon, mountain | 0.75, 0.95, 1.15 | 3.75, 4.75, 5.75 |
+| Time between barrels | 3.0, 2.5, 2.0 s | the same |
+| First barrel | after 2 s | the same |
+| Speed of a hard hit | 1.0 | 5.0 |
+| Spike height, part that hurts | 0.12, 70% | 0.6, 70% |
+| Largest gap | 0.65 | 3.25 |
+| Distance for taking a flag | 0.25 | 1.25 |
+| Hearts, time without damage | 3, 1.5 s | the same |
+| Duncan | speed x 1.2, interval x 0.8 | the same, Chef also x 1.2 |
+
+Chef: speed 3.0, so Gwen (4.5) can run away; Duncan's Chef 3.6. After a touch he waits 2 s.
+
+Camp, north is -z, positions can still move: start on the dock (0, 45), centre (0, 10) with the campfire, the totem and the cabins, Barrel Alley to x = -60, lagoon around x = 55, golden flag at (0, -55) on the mountain. The terrain is 240 x 240.
+
+## 13. Plan: each requirement
+
+| Requirement | 2D part | Old 3D version | Lab | New approach | Files |
+| --- | --- | --- | --- | --- | --- |
+| R1, R3, R6-R14, R16, R17, R20-R22, R31-R34 | Part 1 submitted | - | - | Done by the team, no code. The README names the authors | README |
+| R2, R4, R5, R24, R44 | Lab 4 project | Lab 4 project, so R24 and R44 are not met | 10 | Copy of the baseline, everything on top of it | `GameEngine/` |
+| R15 | Own code | Own code | - | Own code. The README lists every library and the source of every model and texture | README |
+| R18 | `ACG_Lab4.vcxproj` | The same | 1, 10 | Every new file listed in the project, Debug and Release both build | `GameEngine.vcxproj` |
+| R19 | Romanian comments | Romanian comments | - | One English line above each function or block | all |
+| R23, R35, R37, R38, R40-R43 | Done | - | 4 | Part 1, not touched | - |
+| R25, R45, R48 | VAO, VBO, IBO, shaders | The same | 2, 3, 10 | Everything drawn with the engine's `Mesh` | all |
+| R26, R46, R47 | No old OpenGL | No old OpenGL | 2, 3 | Strict 3.3 core context, warnings on, search script | `window.cpp`, B1 to B9 |
+| R27, R28, R71 | Text and shapes drawn by hand | The same | - | Allowed: Dear ImGui, AI for models and textures | `Dependencies` |
+| R29, R30 | Total Drama Island | The same | - | Cartoon Network: camp, Chris, Chef, Gwen, Duncan | all |
+| R36, R74, R75, R107 | Story only in the README | Messages from Chris and Chef | - | Story window at the start, a line at every task, the ending from the README, the poster objects in the camp | `Tasks`, `Scene/camp` |
+| R39 | Barrels and flags | Both | 5 | Both mechanics with the same rules | `Enemies/barrels`, `Tasks` |
+| R49, R83, R84 | Three beach stages | Camp and kitchen, no textures | 10 | Two scene files, every object textured | `Scene/camp`, `Scene/kitchen` |
+| R50 | Beach picture | Camp | 10 | Camp Wawanakwa | `Scene/camp` |
+| R51, R54 | - | Kitchen, plain colours | 7, 10 | Closed room, textures on walls, floor and ceiling | `Scene/kitchen` |
+| R52, R53 | Flat sand | Heights and colours on the CPU | 10, 7 | `plane1.obj` raised by the wave formula in the vertex shader; sand, grass and rock mixed by height | `Mountain*`, `Physics` |
+| R55, R57 | Platforms, spikes, barrels | Many objects, plain colours | 7, 10 | Textured OBJ models: trees, cabins, dock, totem, campfire, torches, Chris; kitchen furniture | `Scene`, `Resources` |
+| R56 | Simple shapes | Simple shapes | 10 | Models of at most about 2,000 triangles, counted by a script | `Resources` |
+| R58, R60 | Waving flag, rolling barrel | Traps, water, flames | 5, 10 | Day and night that change the light, waving flags | `Flag*`, `Scene/camp` |
+| R59 | - | Chef, flames | 5 | Ingredients that float and turn, flickering stove fire | `Scene/kitchen` |
+| R61, R67 | Sprite | Figure of blocks | 6 bonus | Gwen or Duncan built from parts, third person | `Player` |
+| R62, R63, R64 | Run and jump | Also sprint and double jump | 4, 6 | WASD on x and z, turn around y, Space jumps, gravity brings the player down | `Player`, `Physics` |
+| R65 | No rotation | Mouse and arrows, enters walls | 6 | `rotateOx` and `rotateOy` with the arrows or the right mouse button. The ray starts at the player's centre, so never inside a box | `Camera` |
+| R66, R99 | - | Not done | 5, 11 | The held item is a child of the right hand in the scene graph | `Player`, `Scene/node` |
+| R68, R89 | Hearts and text by hand | The same | idea: 12 | Dear ImGui | `Gui` |
+| R69 | Hearts, stage, flags | Hearts, task, marker | idea: 12 | Info window like the PDF picture: ms per frame, rendered objects, window size, scene tree | `Gui` |
+| R70, R91 | - | Not done | - | "Inventory" button, always visible | `Gui`, `Inventory` |
+| R72, R73, R86 | Character menu, Esc closes | Chapter menu, Esc closes | idea: 12 | Menu: Gwen or Duncan, Scene 1, Scene 2, Load, Quit | `Gui`, `Game` |
+| R76, R77, R103, R105 | Stages | Six tasks in different places | idea: 12 | The six tasks of section 9: west, east, north, centre, kitchen, table | `Tasks` |
+| R78, R79, R90, R104 | Stage number | One text, flags in any order | idea: 12 | Only the current task is shown and exists. Finishing it shows the next one | `Tasks`, `Gui` |
+| R80, R81 | Touch the flag | Touch, E, keys 1 to 5 | idea: 12 | Flags by touch, key and ingredients with E, door and table with Use from the inventory. Each has a visible effect | `Tasks`, `Inventory` |
+| R82, R106 | Distance to the flag | Distance | - | Distance check before every action | `Tasks` |
+| R85 | Next stage at once | Black fade | idea: 12 | Loading screen that really loads one model per frame, with a progress bar | `Scene/resources`, `Game` |
+| R87 | Rolling barrel, waving flag | Barrels, traps | 5 | Barrels move and turn (angle = distance / radius). Chef walks with moving arms and legs | `Enemies` |
+| R88 | - | Straight line and side step | - | Chef finds the way on a grid with breadth-first search | `Enemies/chef` |
+| R92, R93, R94, R95 | Flag counter | Small icons only | - | The game pauses. Each item is a real 3D model in its own viewport; the chosen one is large, turns, and has a text and the buttons Hold and Use | `Inventory` |
+| R96, R97 | Rectangles, first x, then y | Boxes, small steps | idea: 12 | Boxes, first x, then z, then y, as in 2D. Fixed steps of 1/120 s, so nothing can pass through a wall | `Physics` |
+| R98 | - | Not done | 5, 11 | Tree of nodes: world matrix = parent matrix x own matrix. Names as in the PDF picture | `Scene/node` |
+| R100, R101 | Best result, only in memory | Not done | - | Text file with every node and the game state. F5 and F9 or buttons, also from the menu. A damaged file is refused with a message | `Save` |
+| R102, R110 | Plain colours | One light and fog | 9 | Sun, several point lights and a spotlight. Not octree, water or skybox, so these three can still give bonus points | `Simple*`, `Mountain*`, `Globals` |
+| R108 | No crash seen | No crash seen | - | Section 14, then the test loop | all |
+| R109 | Colour and texture shader | Colour, light, texture, water | 5, 9, 10 | Own shader pairs for objects, light sources, terrain, flags, water, later the sky | `Shaders/GLSL` |
+| R111 (bonus) | - | - | - | Octree that holds the boxes and returns only those near the player | `Physics/octree` |
+| R112, R113, R117, R118 (bonus) | Blue rectangle | Two sine waves | 10 bonus | Flat water until the mandatory part is tested, then Gerstner waves with the explanation in the README | `Water*` |
+| R114 (bonus) | - | Particles | - | Chosen by the team later, for example 3D sound | - |
+| R115, R116 (bonus) | Picture | Coloured sphere | - | Cubemap with six BMP pictures | `Skybox*` |
+
+Why this wins over the alternatives:
+
+- **Dear ImGui** is the library the PDF names, and it works with the engine's old GLFW.
+- **Text file** for saving: JSON or XML would need one more library.
+- **Lighting** for R102: it grows out of Lab 9, and it leaves the octree free for the bonus.
+- **Breadth-first search** for Chef: the simplest way around furniture that always finds a path.
+
+Differences from the 2D game, on purpose: Esc opens a pause window with a Quit button; the arrows turn the camera instead of moving the player; no best and last flag score.
+
+## 14. Plan: what could crash the game, and the answer
+
+| Danger | Answer |
+| --- | --- |
+| Missing or renamed file, started from another folder | At start, switch to the folder of the program. Check the files before loading, show a clear message |
+| Minimised window (size 0) | Pause and skip drawing |
+| Long freeze or very low FPS | Limit the time step, fixed physics steps |
+| Damaged, old or missing save file | Read everything first, check it, only then change the game |
+| Loading in the middle of an action | Nodes are found by name after loading, no old pointers are kept |
+| Changing scenes many times | The old scene is deleted before the new one; test with hundreds of changes |
+| Meshes that outlive OpenGL | All are deleted before `main` ends |
+| Barrels removed while looping over them | Index loop, as in the 2D game |
+| Direction with length 0 (NaN) | Check the length before `normalize` |
+| Using an item that is already gone | The selection is reset when an item leaves the inventory |
+| OpenGL functions missing on Windows | `glewExperimental = true` |
+| Keys during loading, dialogs or after game over | Each state reads only its own keys |
+| Falling out of the map | The position is limited to the map; below the water the player returns to the last safe place |
+
+## 15. Plan: tests
+
+- `Tests/` holds a bot that is compiled together with the real game sources. It replaces only the clock, the keyboard and the screen, so the real game loop runs, much faster than real time.
+- Kinds of runs: a full playthrough, random keys, bad input, saves at random moments, hundreds of scene changes, 5 to 1000 FPS, long freezes, resizing and minimising. The seed of every run is written down.
+- The real program also runs on a virtual screen, for screenshots and mouse clicks.
+- Memory checks with the compiler's sanitizers.
+- The file list of the test build comes from `GameEngine.vcxproj`, so a file missing from the Visual Studio project is noticed on Linux.
+- Someone must build in Visual Studio on Windows twice: right after the baseline is copied, and at the end.
+
+## 16. Open questions
+
+1. Who builds the project in Visual Studio 2022 on Windows? Needed once now and once at the end.
+2. Later: which extra bonus for R114.
+
+## Change log
+
+- Step 1: file written.
+- Plan approved, decisions added to section 1.
