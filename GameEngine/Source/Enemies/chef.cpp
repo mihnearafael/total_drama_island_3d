@@ -13,6 +13,7 @@
 static const float CHEF_SPEED = 3.0f;
 static const float TOUCH_DISTANCE = 1.3f;	// as far as his ladle
 static const float LADLE_HEIGHT = 3.0f;		// higher he cannot reach
+static const float CHEST_HEIGHT = 1.1f;
 static const float WAIT_TIME = 2.0f;
 static const glm::vec3 PLACE_AT_TABLE(0.5f, 0.0f, -3.5f);	// here he waits for the recipe
 
@@ -160,11 +161,23 @@ static glm::vec3 chooseNextPlace(glm::vec3 goal)
 // Can he walk straight to a place? Some furniture is wider at the top, so this looks at the height of his knees and of his chest
 static bool isWayFree(glm::vec3 direction, float distance)
 {
-	for (float height : { 0.7f, 1.1f })
+	for (float height : { 0.7f, CHEST_HEIGHT })
 		if (getFreeDistance(chef->position + glm::vec3(0.0f, height, 0.0f), direction, distance, 0.4f) < distance)
 			return false;
 
 	return true;
+}
+
+// He hits a player who is near him, but not through a wall
+static bool canHit(glm::vec3 place)
+{
+	float distance = getGroundDistance(chef->position, place);
+	if (distance > TOUCH_DISTANCE || place.y > LADLE_HEIGHT)
+		return false;
+
+	glm::vec3 start(chef->position.x, place.y + CHEST_HEIGHT, chef->position.z);
+	glm::vec3 way = glm::vec3(place.x, start.y, place.z) - start;
+	return distance < 0.1f || getFreeDistance(start, way / distance, distance, 0.1f) >= distance;
 }
 
 static void walkTo(glm::vec3 place, float dt)
@@ -198,7 +211,7 @@ void updateChef(float dt)
 	// He stops in front of the player and hits with the ladle. In the last task he only waits for the recipe
 	bool waitsForRecipe = currentTask == TASK_RECIPE;
 	glm::vec3 place = player.node->position;
-	bool isClose = place.y < LADLE_HEIGHT && getGroundDistance(chef->position, place) < TOUCH_DISTANCE;
+	bool isClose = canHit(place);
 
 	if (isClose && !waitsForRecipe && chefWaitTime <= 0.0f && canBeHurt())
 	{

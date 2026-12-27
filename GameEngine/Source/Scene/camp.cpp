@@ -60,9 +60,9 @@ static const glm::vec2 MARSHMALLOWS[] =
 static const glm::vec2 IDOL(-21.5f, 24.0f);		// hidden behind the cabin of the Gophers
 
 // Adds an object from a table, standing on the ground
-static Node* addOnGround(Node* parent, const std::string& name, const Placement& p)
+static Node* addOnGround(Node* parent, const Placement& p)
 {
-	Node* node = addObject(parent, name, p.file, p.textures, glm::vec3(p.x, getTerrainHeight(p.x, p.z), p.z), p.turn, SOLID);
+	Node* node = addObject(parent, p.name, p.file, p.textures, glm::vec3(p.x, getTerrainHeight(p.x, p.z), p.z), p.turn, SOLID);
 	node->scale = glm::vec3(p.size);
 	return node;
 }
@@ -85,11 +85,15 @@ void buildCamp()
 
 	Node* sun = addObject(environment, "Sun", "sphere", "", lightPos);
 	sun->shader = lightShader.get();
-	sun->scale = lightScale * 2.0f;
+	sun->scale = lightScale * 2.0f;		// lightScale comes from the engine
+
+	// The game looks for these in every step, so they come before the hundreds of plants
+	buildGates();
+	buildTravellers();
 
 	Node* buildings = environment->addChild("Objects");
 	for (const Placement& p : OBJECTS)
-		addOnGround(buildings, p.name, p);
+		addOnGround(buildings, p);
 	addCampfire(buildings, "Campfire", getPlaceOnGround(glm::vec2(0.0f, 3.0f), 0.0f), true);
 	for (const glm::vec2& place : TORCHES)
 		addTorch(buildings, getPlaceOnGround(place, 0.0f));

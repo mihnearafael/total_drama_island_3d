@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "imgui/imgui.h"
-
 #include "../Globals/globals.hpp"
 #include "player.hpp"
 

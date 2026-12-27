@@ -172,8 +172,8 @@ static void testModels()
 			if (m.second.first > largest) { largest = m.second.first; name = m.first; }
 		}
 		std::cout << "scene " << s << ": " << models.size() << " models, " << all << " triangles in the whole scene, largest model " << name << " with " << largest << std::endl;
-		// The ground is one mesh for the whole island. Every other model must be low poly
-		for (auto& m : models) if (m.first != "terrain") check(m.second.first < 3000, "a high poly model: " + m.first);
+		// The ground and the sea are two meshes for the whole island. Every other model must be low poly
+		for (auto& m : models) if (m.first != "terrain" && m.first != "sea") check(m.second.first < 3000, "a high poly model: " + m.first);
 		check(all < 400000, "too many triangles");
 	}
 }
@@ -586,7 +586,7 @@ static void testChef(unsigned seed)
 	// 60 places anywhere in the house, also the narrow ones beside the furniture. The traps are where they always are
 	while (places.size() < 60) { glm::vec3 p(part(random) * 77.4f - 38.7f, 0.01f, part(random) * 35.4f - 26.7f); if (isFreePlace(p)) places.push_back(p); }
 	Node* chef = enemies->find("Chef");
-	double longest = 0; int reached = 0;
+	double longest = 0; int reached = 0, looked = 0;
 	for (glm::vec3 p : places)
 	{
 		// Not into Chef himself
@@ -608,6 +608,18 @@ static void testChef(unsigned seed)
 		else reached++;
 		longest = std::max(longest, time);
 	}
+	// Not through a wall: the player and Chef on the two sides of the wall between the kitchen and the pantry, and of the one to the boiler room
+	hideTraps();
+	for (int side = 0; side < 2; side++)
+		for (float gap = 1.22f; gap < 1.3f; gap += 0.02f)
+		{
+			glm::vec3 a = side == 0 ? glm::vec3(12.0f + gap / 2, 0.001f, -7.0f) : glm::vec3(6.9f, 0.001f, -9.0f - gap / 2), b = side == 0 ? glm::vec3(12.0f - gap / 2, 0, -7.0f) : glm::vec3(6.9f, 0, -9.0f + gap / 2);
+			if (getOverlap(a) > 0 || getOverlap(b) > 0) continue;
+			place(a); chef->position = b; chefWaitTime = 0; player.hearts = 3; player.invulnerableTime = 0; step();
+			check(player.hearts == 3, "Chef hits through a wall, gap " + std::to_string(gap) + ", side " + std::to_string(side));
+			looked++;
+		}
+	std::cout << looked << " places at a wall" << std::endl;
 	// The ladle takes half a heart, once
 	hideTraps(); place(glm::vec3(0, 0.001f, 4)); player.hearts = 3; chefWaitTime = 0;
 	for (int i = 0; i < 60 * 60 && player.hearts == 3; i++) { player.node->position = glm::vec3(0, 0.001f, 4); playerWasMoved = true; step(); }
@@ -1268,7 +1280,8 @@ static void testSaveForLater()
 }
 static void testLoadLater()
 {
-	step(); check(click("Load game"), "no load button"); waitForScene(); check(gameState == PLAYING, "not loaded in a new program");
+	for (int i = 0; i < 5; i++) step();		// the menu finds its place in the first frames
+	check(click("Load game"), "no load button"); waitForScene(); check(gameState == PLAYING, "not loaded in a new program");
 	std::string difference = firstDifference(readAll("snapshot.txt"), snapshot());
 	check(difference.empty(), "different after a restart: " + difference);
 }
@@ -1441,18 +1454,20 @@ static void testReach()
 // F5 and F9 work while playing, in the inventory and in the pause
 static void testSaveKeys()
 {
-	for (GameState state : { PLAYING, INVENTORY, PAUSED })
+	for (GameState state : { PLAYING, INVENTORY, PAUSED, STORY })
 	{
 		startScene(CAMP); hideEnemies(); hideTraps();
 		glm::vec3 there = onGround(3, 30); place(there); step();
 		if (state == INVENTORY) tap(GLFW_KEY_I);
 		if (state == PAUSED) tap(GLFW_KEY_ESCAPE);
+		if (state == STORY) gameState = STORY;
 		check(gameState == state, "wrong state before saving");
 		messageTime = 0; tap(GLFW_KEY_F5);
 		check(gameState == state && messageTime > 0, "no message after saving");
 		gameState = PLAYING; place(onGround(-6, 40)); step();
 		if (state == INVENTORY) tap(GLFW_KEY_I);
 		if (state == PAUSED) tap(GLFW_KEY_ESCAPE);
+		if (state == STORY) gameState = STORY;
 		tap(GLFW_KEY_F9); while (gameState == LOADING) step(); step();
 		check(glm::distance(player.node->position, there) < 0.3f, "F9 did not bring back the saved place");
 	}

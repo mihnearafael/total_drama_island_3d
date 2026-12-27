@@ -5,6 +5,7 @@
 // Collects the triangles of all solid objects in the scene graph
 void findObstacles();
 
+// The terrain of the island, or the flat floor of the house
 float getGroundHeight(float x, float z);
 
 // Is there something under the feet that never moves?

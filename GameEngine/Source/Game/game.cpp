@@ -24,7 +24,7 @@
 #include "../Scene/scene.hpp"
 #include "../Tasks/tasks.hpp"
 
-static const float LONGEST_FRAME = 0.25f;		// after a freeze the game does not try to catch up
+static const float LONGEST_FRAME = 0.1f;		// after a freeze, or on a very slow computer, the game does not try to catch up
 static const float LONGEST_STEP = 1.0f / 120.0f;
 
 GameState gameState = MENU;
@@ -194,6 +194,7 @@ void updateGame()
 	case STORY:
 		if (isJustPressed(ImGuiKey_Enter))
 			gameState = PLAYING;
+		readSaveKeys();
 		break;
 	case PLAYING:
 		updatePlaying();

@@ -79,6 +79,7 @@ float getPlaceOnTrail(int trail, glm::vec3 place)
 	return glm::dot(glm::vec2(place.x - TRAILS[trail].startX, place.z - TRAILS[trail].startZ), getDirection(TRAILS[trail]));
 }
 
+// atan2 gives the angle around Oy that turns something in the direction of the trail
 float getTrailTurn(int trail)
 {
 	glm::vec2 direction = getDirection(TRAILS[trail]);
@@ -90,7 +91,7 @@ Node* addOnTrail(Node* parent, const std::string& name, const std::string& file,
 	Node* node = file.empty() ? parent->addChild(name) : addObject(parent, name, file, getTrailTextures(trail), glm::vec3(0.0f), 0.0f, SOLID);
 	node->position = getTrailPlace(trail, along, across);
 
-	// How much the trail climbs on 2 meters gives the angle of the slope
+	// How much the trail climbs on 2 meters gives the angle of the slope. An object that is turned to the side leans around its other axis
 	float climb = getTrailPlace(trail, along + 1.0f, across).y - getTrailPlace(trail, along - 1.0f, across).y;
 	float slope = glm::degrees(std::atan(climb / 2.0f));
 	node->rotation = glm::vec3(slope * std::cos(glm::radians(turn)), getTrailTurn(trail) + turn, slope * std::sin(glm::radians(turn)));
@@ -160,7 +161,7 @@ static void addWall(Node* parent, const std::vector<glm::vec2>& corners, const c
 // A pole with a waving cloth. The tasks look for these names. Beside it is the catapult that throws the player back to the camp
 static void addFlag(const std::string& name, const std::string& texture, const std::string& catapultName, int trail, float along, float across)
 {
-	Node* pole = addOnTrail(environment, "Flagpole", "flagpole", trail, along, across);
+	Node* pole = addOnTrail(items, "Flagpole", "flagpole", trail, along, across);
 	Node* cloth = addObject(pole, name, "flag", texture, glm::vec3(0.05f, 2.7f, 0.0f));
 	cloth->shader = flagShader.get();
 

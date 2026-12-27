@@ -154,7 +154,7 @@ void updateBarrels(float dt)
 	barrelTimer -= dt;
 	bool addRow = barrelTimer <= 0.0f;
 	if (addRow)
-		barrelTimer = INTERVALS[currentTask] * (character == DUNCAN ? 0.8f : 1.0f);
+		barrelTimer = INTERVALS[currentTask] * (character == DUNCAN ? 0.8f : 1.0f);		// like in the 2D game
 
 	for (size_t i = 0; i < std::size(TRACKS); i++)
 		if (TRACKS[i].task == currentTask)

@@ -93,7 +93,7 @@ bool loadNextModel()
 	while (names >> name)
 		textures.push_back({ getTexture(name), "texture_diffuse" });
 
-	// The ground is not read from a file. The game has calculated its mesh, so it only needs its textures.
+	// The ground and the sea are not read from files. The game has calculated their meshes, so they only need their textures.
 	// The loader of the engine stops the program if a file is missing, so check first
 	std::string path = "Resources/Models/" + model->file + ".obj";
 	if (model->mesh != nullptr)

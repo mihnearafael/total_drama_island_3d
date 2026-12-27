@@ -38,5 +38,5 @@ Node* addOnTrail(Node* parent, const std::string& name, const std::string& file,
 float getTrailHeight(glm::vec2 point);
 float getTrailDistance(glm::vec2 point);
 
-// Walls, torches, campfires, flags and catapults of the three trials
+// Walls, torches, campfires, flags, catapults, hearts and marshmallows of the three trials
 void buildTrails();

@@ -215,10 +215,28 @@ static const Traveller TRAVELLERS[] =
 	{ "flying_gull", "camp", glm::vec3(60.0f, 16.0f, 8.0f), 24.0f, 16.0f, 2.0f, 1.3f }, { "flying_gull", "camp", glm::vec3(125.0f, 14.0f, 0.0f), 26.0f, -15.0f, 2.0f, 1.3f },
 	{ "shark", "sea", glm::vec3(62.0f, -0.95f, -10.0f), 8.0f, 24.0f, 0.12f, 1.2f }, { "shark", "sea", glm::vec3(90.0f, -0.95f, 17.0f), 8.0f, -26.0f, 0.12f, 1.3f },
 	{ "shark", "sea", glm::vec3(118.0f, -0.95f, -20.0f), 8.0f, 25.0f, 0.12f, 1.2f }, { "shark", "sea", glm::vec3(152.0f, -0.95f, 8.0f), 9.0f, -22.0f, 0.12f, 1.4f },
-	{ "balloon", "camp", glm::vec3(-20.0f, 56.0f, -35.0f), 62.0f, 1.5f, 2.0f, 1.6f }, { "balloon", "sea", glm::vec3(100.0f, 42.0f, 5.0f), 40.0f, -1.8f, 2.0f, 1.4f },
-	{ "cloud", "camp", glm::vec3(20.0f, 105.0f, -60.0f), 130.0f, 0.4f, 1.0f, 2.4f }, { "cloud", "camp", glm::vec3(-60.0f, 90.0f, -20.0f), 150.0f, -0.4f, 1.0f, 2.2f },
-	{ "cloud", "camp", glm::vec3(60.0f, 100.0f, 40.0f), 120.0f, 0.45f, 1.0f, 2.0f }
+	{ "balloon", "camp", glm::vec3(-20.0f, 56.0f, -35.0f), 62.0f, 1.5f, 2.0f, 1.6f }, { "balloon", "sea", glm::vec3(100.0f, 42.0f, 5.0f), 40.0f, -1.8f, 2.0f, 1.4f }
 };
+
+void buildGates()
+{
+	Node* gates = environment->addChild("Gates");
+	int number = 0;
+	for (const Gate& gate : GATES)
+	{
+		Node* posts = addOnTrail(gates, "Gate " + std::to_string(++number), "gate", gate.trail, 0.5f, 0.0f);
+		addObject(posts, "Board", "gate_board", gate.sign, glm::vec3(0.0f, 5.6f, 0.0f));
+		if (gate.bars != nullptr)
+			addObject(posts, gate.bars, "gate_bars", getTrailTextures(gate.trail), glm::vec3(0.0f), 0.0f, MOVING);
+	}
+}
+
+void buildTravellers()
+{
+	Node* travellers = environment->addChild("Travellers");
+	for (const Traveller& t : TRAVELLERS)
+		addObject(travellers, t.file, t.file, t.textures, t.center)->scale = glm::vec3(t.size);
+}
 
 void buildScenery()
 {
@@ -238,19 +256,7 @@ void buildScenery()
 	for (int trail = ALLEY_1; trail <= MOUNTAIN_3; trail++)
 		decorateTrail(decorations, trail, 78.0f);
 	decorateTrail(decorations, LAGOON_PATH, 14.0f);
-	int number = 0;
-	for (const Gate& gate : GATES)
-	{
-		Node* posts = addOnTrail(decorations, "Gate " + std::to_string(++number), "gate", gate.trail, 0.5f, 0.0f);
-		addObject(posts, "Board", "gate_board", gate.sign, glm::vec3(0.0f, 5.6f, 0.0f));
-		if (gate.bars != nullptr)
-			addObject(posts, gate.bars, "gate_bars", getTrailTextures(gate.trail), glm::vec3(0.0f), 0.0f, MOVING);
-	}
 	addCave(decorations);
-
-	Node* travellers = environment->addChild("Travellers");
-	for (const Traveller& t : TRAVELLERS)
-		addObject(travellers, t.file, t.file, t.textures, t.center)->scale = glm::vec3(t.size);
 }
 
 // Every traveller goes around its center: the cosine and the sine of an angle give the place on a circle

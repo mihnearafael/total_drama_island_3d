@@ -18,6 +18,7 @@ void main()
 {
 	textureCoord = texCoord;
 	fragPos = vec3(model * vec4(pos, 1.0f));
+	// With this matrix the normals stay perpendicular to the surface, also if the object is stretched
 	norm = mat3(transpose(inverse(model)))*normals;
 	textureWeights = vec4(1.0f, 0.0f, 0.0f, 0.0f);	// only the first texture
 	gl_Position = MVP * vec4(pos, 1.0f);

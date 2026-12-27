@@ -6,8 +6,8 @@ The 3D part of our Computer Graphics homework, built on the GameEngine project f
 
 ## How to run it
 
-- **Windows:** open `GameEngine.sln` in Visual Studio 2022, choose Debug or Release and x86, press F5. Or double-click `windows_build_and_run.bat`.
-- **Linux and macOS:** install CMake and GLFW, then run `./macos_or_linux_build_and_run.sh`.
+- **Windows:** open `GameEngine.sln` in Visual Studio 2022, choose **Release** and x86, press F5. Debug works too, but it is slower. `windows_build_and_run.bat` always makes the Debug version.
+- **Linux and macOS:** install CMake, GLFW and GLEW, then run `./macos_or_linux_build_and_run.sh`.
 
 The game needs a graphics card with OpenGL 3.3.
 
@@ -37,9 +37,10 @@ Win and you are the Total Drama Island Champion, with a rank from C to S. Marshm
 | E | Take, use, start a catapult |
 | I | Inventory: look at an item, hold it, use it |
 | F5, F9 | Save, load |
+| Enter | Start after the story, go back to the menu after the end |
 | Esc | Pause: go on, go back to the last checkpoint, save, load, menu, quit |
 
-Gwen is the normal game. With Duncan the traps, the barrels and Chef are 20% faster.
+Gwen is the normal game. With Duncan everything that moves against you is 20% faster: traps, rafts, barrels and Chef.
 
 Water and hard hits cost a whole heart, soft hits and Chef's ladle cost half a heart. The campfires on the trails are checkpoints and fill your hearts.
 
@@ -79,12 +80,22 @@ Each kind of behaviour has its own shaders in `Shaders/GLSL` (Labs 3 and 9):
 | --- | --- |
 | `Simple` | Objects with textures and light |
 | `Light` | Things that shine, like the sun |
-| `Mountain` | The ground: sand, grass, rock and snow, mixed by height |
+| `Mountain` | The ground: sand, grass, rock and snow, mixed by height, by the slope and by the distance to the trails |
 | `Water` | The waves of the sea and of the lagoon, foam at the shore |
 | `Sky` | The skybox: clouds by day, stars by night |
 | `Flag` | Cloth that waves in the wind |
 | `Item` | Things that float and turn until you take them |
 | `Flame` | Fire |
+
+## Our complex algorithm: how the light works
+
+For point 8 of the homework we chose the light. Lab 9 has one light, here every pixel adds three kinds (`Scene/lights.cpp` and `SimpleFragmentShader.frag`):
+
+- **The sun or the moon** goes around the island and changes its color during the day. A whole day takes two minutes.
+- **Torches, campfires and lamps** get weaker with the distance d, by 1 / (1 + 0.1 d + 0.05 d²). In every frame only the 16 closest ones are sent to the shader.
+- **A spotlight** reaches only the points inside its cone, and its edge is soft: the flashlight at night, the lamp above the table in the house.
+
+The octree, the waves and the sky are not part of point 8, they are bonuses. The octree is in `Physics/octree.cpp`: it keeps the triangles of the scene in boxes, each cut into eight smaller ones, so the player is compared only with the triangles nearby.
 
 ## How the water works
 
@@ -101,8 +112,14 @@ The sea uses **Gerstner waves**, from chapter 1 of GPU Gems (the link in the hom
 
 The skybox is a large cube with the camera always in its middle. Its six pictures are a cubemap, which is read with a direction instead of texture coordinates. There are two cubemaps, one for the day and one for the night, and the shader mixes them while the sun goes up and down.
 
+## What is different from the 2D part
+
+- There are six tasks in a fixed order, one after another, and ten ingredients.
+- Gwen and Duncan are the two campers. Everybody starts with three hearts.
+- Barrels, water, platforms and the flags are the ones from the beach, now in 3D. The other traps are new.
+
 ## What we did not make ourselves
 
-- **Libraries:** GLFW, GLEW and GLM came with the engine. We added Dear ImGui (MIT license) for the windows.
+- **Libraries:** GLFW, GLEW and GLM came with the engine. We added Dear ImGui (MIT license) for the windows. A search for `glBegin` finds only one of its comments, in `imstb_truetype.h`: an example inside `#if 0`, which is never compiled.
 - **Fonts:** Lato (SIL Open Font License) and Luckiest Guy (Apache License 2.0). Their licenses are in `Resources/Fonts`.
 - **AI:** we used AI for the models, the textures and the poster, and as a help with the code.
