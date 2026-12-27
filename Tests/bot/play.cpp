@@ -39,6 +39,13 @@ static void checkNodes(const Node& node)
 long onSurface = 0, onFoot = 0, wedged = 0;
 bool playerWasMoved = false;
 
+static std::string nearThings(glm::vec3 p)
+{
+	std::string text = ", near:";
+	for (auto& e : enemies->children) if (glm::distance(e->position, p) < 4.5f) text += " " + e->name + " " + std::to_string(glm::distance(e->position, p));
+	return text + ", speed " + std::to_string(player.velocity.y);
+}
+
 static void checkBody(glm::vec3 p)
 {
 	static glm::vec3 old(0);
@@ -56,7 +63,7 @@ static void checkBody(glm::vec3 p)
 	playerWasMoved = false;
 
 	// Nobody floats: whoever stands has the feet exactly on a surface
-	if (player.onGround && gameState == PLAYING)
+	if (player.onGround && player.velocity.y <= 0 && gameState == PLAYING)		// after a hit the player starts with a small hop
 	{
 		// The traps move after the player. One step of a stomper is at most 4 cm up or 20 cm down
 		const float ABOVE = 0.045f;
@@ -70,7 +77,8 @@ static void checkBody(glm::vec3 p)
 			for (int i = 0; i < 16; i++)
 			{
 				glm::vec3 foot = p + 0.151f * glm::vec3(std::cos(i * 0.3927f), 0, std::sin(i * 0.3927f));
-				if (std::abs(p.y - surfaceAt(foot, ABOVE)) < ABOVE) held = true;
+				float under = surfaceAt(foot, ABOVE);
+				if (std::abs(p.y - under) < ABOVE || (onTrap && p.y - under < 0.21f)) held = true;
 			}
 			if (held) onFoot++;
 			else
@@ -85,7 +93,7 @@ static void checkBody(glm::vec3 p)
 				inARow++; lastTime = simulatedTime;
 				bool onArm = false;
 				for (auto& e : enemies->children) if (e->name == "Spinner" && glm::distance(e->position, p) < 3.2f) onArm = true;
-				if (space > 0.45f && !(onArm && inARow < 3)) check(false, "the player floats " + std::to_string(p.y - below) + " above the surface" + where);
+				if (space > 0.45f && !(onArm && inARow < 3)) check(false, "the player floats " + std::to_string(p.y - below) + " above the surface" + where + nearThings(p));
 			}
 		}
 	}
@@ -349,13 +357,14 @@ bool walkTo(glm::vec3 goal, float closeEnough, double timeLimit)
 
 static void useFromInventory(int item)
 {
-	tap(GLFW_KEY_I); checkWorld();
+	if (gameState == PLAYING) { tap(GLFW_KEY_I); checkWorld(); }
 	check(gameState == INVENTORY, "the inventory does not open");
 	step(); step();
 	check(click(std::string("##") + ITEMS[item].name), std::string("no item in the inventory: ") + ITEMS[item].name);
 	step();
 	check(click("Use"), "no Use button");
 	step();
+	if (gameState == INVENTORY) { tap(GLFW_KEY_I); checkWorld(); }		// at the big table it stays open
 }
 
 static glm::vec3 placeOf(const std::string& name) { return scene->find(name)->getWorldPosition(); }

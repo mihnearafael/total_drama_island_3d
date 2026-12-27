@@ -30,13 +30,13 @@ static const TrapModel MODELS[] =
 	{ "HiddenSpikes", "spike_base", "spike_tips", WALK_THROUGH, 0.0f, 1.0f, 2.7f, 3.6f },
 	{ "Saw", "saw_rail", "saw", MOVING, 0.9f, 2.2f, 0.0f, 3.2f },
 	{ "Stomper", "stomper_frame", "stomper", MOVING, 0.0f, 1.0f, 3.6f, 3.0f },
-	{ "Fire", "vent", "flame", WALK_THROUGH, 0.1f, 2.2f, 2.2f, 3.0f },
+	{ "Fire", "vent", "flame", WALK_THROUGH, 0.1f, 2.2f, 1.8f, 3.0f },
 	{ "WreckingBall", "gallows", "wrecking_ball", MOVING, 7.0f, 1.0f, 0.0f, 3.2f },
 	{ "Spinner", "", "spinner", MOVING, 0.0f, 0.9f, 5.2f, 5.0f },
 	{ "Ram", "", "ram", MOVING, 0.8f, 1.5f, 0.0f, 3.5f },
 	{ "Crusher", "", "crusher", MOVING, 0.0f, 1.0f, 0.0f, 4.0f },
 	{ "Cannon", "cannon", "meatball", WALK_THROUGH, 0.95f, 1.6f, 0.0f, 2.4f },
-	{ "FallingRock", "rubble", "rock", WALK_THROUGH, 0.8f, 1.2f, 3.6f, 3.0f },
+	{ "FallingRock", "rubble", "rock", WALK_THROUGH, 0.8f, 1.2f, 2.7f, 3.0f },
 	{ "Crab", "", "crab", WALK_THROUGH, 0.0f, 1.0f, 0.0f, 3.0f },
 	{ "Grease", "", "grease", WALK_THROUGH, 0.0f, 1.4f, 3.0f, 1.0f }
 };
@@ -60,7 +60,7 @@ static const TrapRow TRAPS[] =
 
 	// Second part: a chessboard of hidden spikes, then saws, rams and stompers
 	{ HIDDEN_SPIKES, ALLEY_2, 13.0f, 0.0f, 0.0f, 4, 0.0f }, { HIDDEN_SPIKES, ALLEY_2, 15.7f, 0.0f, 0.0f, 4, 0.5f },
-	{ HIDDEN_SPIKES, ALLEY_2, 18.4f, 0.0f, 0.0f, 4, 0.0f }, { HIDDEN_SPIKES, ALLEY_2, 21.1f, 0.0f, 0.0f, 4, 0.5f },
+	{ HIDDEN_SPIKES, ALLEY_2, 18.4f, 0.0f, 0.0f, 4, 0.0f }, { HIDDEN_SPIKES, ALLEY_2, 21.1f, 0.0f, 0.0f, 4, 0.5f }, { HIDDEN_SPIKES, ALLEY_2, 23.8f, 0.0f, 0.0f, 4, 0.0f },
 	{ SAW, ALLEY_2, 31.0f, 0.0f, 0.0f, 1, 0.0f }, { SAW, ALLEY_2, 39.0f, 0.0f, 0.0f, 1, 0.4f }, { SAW, ALLEY_2, 47.0f, 0.0f, 0.0f, 1, 0.7f },
 	{ RAM, ALLEY_2, 56.0f, 0.0f, 0.0f, 1, 0.0f }, { RAM, ALLEY_2, 56.0f, 0.0f, 180.0f, 1, 0.5f },
 	{ RAM, ALLEY_2, 64.0f, 0.0f, 0.0f, 1, 0.7f }, { RAM, ALLEY_2, 64.0f, 0.0f, 180.0f, 1, 0.2f },
@@ -72,18 +72,19 @@ static const TrapRow TRAPS[] =
 	{ CRUSHER, ALLEY_3, 32.0f, 0.0f, 0.0f, 1, 0.8f }, { CRUSHER, ALLEY_3, 32.0f, 0.0f, 180.0f, 1, 0.8f },
 	{ CANNON, ALLEY_3, 43.0f, -4.4f, 0.0f, 1, 0.0f }, { CANNON, ALLEY_3, 43.0f, 4.4f, 180.0f, 1, 0.5f },
 	{ CANNON, ALLEY_3, 53.0f, -4.4f, 0.0f, 1, 0.75f }, { CANNON, ALLEY_3, 53.0f, 4.4f, 180.0f, 1, 0.25f },
-	{ FIRE, ALLEY_3, 63.0f, 0.0f, 0.0f, 5, 0.0f }, { FIRE, ALLEY_3, 70.0f, 0.0f, 0.0f, 5, 0.3f },
+	{ FIRE, ALLEY_3, 63.0f, 0.0f, 0.0f, 6, 0.0f }, { FIRE, ALLEY_3, 70.0f, 0.0f, 0.0f, 6, 0.3f },
 	{ SPINNER, ALLEY_3, 77.5f, 0.0f, 0.0f, 2, 0.0f },
 
 	// The mountain, first part: falling rocks, wrecking balls, and stakes with only one gap, where spikes hide
-	{ FALLING_ROCK, MOUNTAIN_1, 13.0f, 0.0f, 0.0f, 3, 0.0f }, { FALLING_ROCK, MOUNTAIN_1, 21.0f, 0.0f, 180.0f, 3, 0.3f },
+	{ FALLING_ROCK, MOUNTAIN_1, 13.0f, 0.0f, 0.0f, 4, 0.0f }, { FALLING_ROCK, MOUNTAIN_1, 21.0f, 0.0f, 180.0f, 4, 0.3f },
 	{ WRECKING_BALL, MOUNTAIN_1, 31.0f, 0.0f, 0.0f, 1, 0.0f }, { WRECKING_BALL, MOUNTAIN_1, 40.0f, 0.0f, 0.0f, 1, 0.4f },
+	{ STAKES, MOUNTAIN_1, 31.0f, -5.0f, 0.0f, 1, 0.0f }, { STAKES, MOUNTAIN_1, 31.0f, 5.0f, 0.0f, 1, 0.0f }, { STAKES, MOUNTAIN_1, 40.0f, -5.0f, 0.0f, 1, 0.0f }, { STAKES, MOUNTAIN_1, 40.0f, 5.0f, 0.0f, 1, 0.0f },
 	{ STAKES, MOUNTAIN_1, 50.0f, -1.5f, 0.0f, 3, 0.0f }, { HIDDEN_SPIKES, MOUNTAIN_1, 50.0f, 4.1f, 0.0f, 1, 0.0f },
 	{ STAKES, MOUNTAIN_1, 59.0f, 1.5f, 0.0f, 3, 0.0f }, { HIDDEN_SPIKES, MOUNTAIN_1, 59.0f, -4.1f, 0.0f, 1, 0.3f },
 	{ STAKES, MOUNTAIN_1, 68.0f, -1.5f, 0.0f, 3, 0.0f }, { HIDDEN_SPIKES, MOUNTAIN_1, 68.0f, 4.1f, 0.0f, 1, 0.6f },
 
 	// Second part, the cave: fire, saws, cannons and stompers
-	{ FIRE, MOUNTAIN_2, 13.0f, 0.0f, 0.0f, 5, 0.0f }, { FIRE, MOUNTAIN_2, 20.0f, 0.0f, 0.0f, 5, 0.3f },
+	{ FIRE, MOUNTAIN_2, 13.0f, 0.0f, 0.0f, 6, 0.0f }, { FIRE, MOUNTAIN_2, 20.0f, 0.0f, 0.0f, 6, 0.3f },
 	{ SAW, MOUNTAIN_2, 28.0f, 0.0f, 0.0f, 1, 0.0f }, { SAW, MOUNTAIN_2, 36.0f, 0.0f, 0.0f, 1, 0.6f },
 	{ CANNON, MOUNTAIN_2, 47.0f, 4.4f, 180.0f, 1, 0.0f }, { CANNON, MOUNTAIN_2, 47.0f, -4.4f, 0.0f, 1, 0.5f },
 	{ STOMPER, MOUNTAIN_2, 60.0f, 0.0f, 0.0f, 3, 0.0f }, { STOMPER, MOUNTAIN_2, 67.0f, 0.0f, 0.0f, 3, 0.4f },
@@ -113,8 +114,8 @@ static const TrapRow TRAPS[] =
 	{ RAM, HOUSE, -31.0f, -22.5f, 0.0f, 1, 0.0f }, { STOMPER, HOUSE, -24.5f, -22.5f, 0.0f, 3, 0.3f }, { RAM, HOUSE, -18.0f, -22.5f, 0.0f, 1, 0.5f },
 
 	// The boiler room is full of fire
-	{ FIRE, HOUSE, -5.5f, -13.5f, 0.0f, 5, 0.0f }, { FIRE, HOUSE, 7.0f, -13.5f, 0.0f, 5, 0.3f },
-	{ FIRE, HOUSE, -6.0f, -22.5f, 0.0f, 5, 0.6f }, { FIRE, HOUSE, 0.5f, -22.5f, 0.0f, 5, 0.0f }, { FIRE, HOUSE, 6.0f, -22.5f, 0.0f, 5, 0.4f },
+	{ FIRE, HOUSE, -5.5f, -13.5f, 0.0f, 6, 0.0f }, { FIRE, HOUSE, 7.0f, -13.5f, 0.0f, 6, 0.3f },
+	{ FIRE, HOUSE, -6.0f, -22.5f, 0.0f, 6, 0.6f }, { FIRE, HOUSE, 0.5f, -22.5f, 0.0f, 6, 0.0f }, { FIRE, HOUSE, 6.0f, -22.5f, 0.0f, 6, 0.4f },
 
 	// The butchery
 	{ STOMPER, HOUSE, 28.5f, -13.5f, 0.0f, 3, 0.0f }, { GREASE, HOUSE, 24.5f, -12.0f, 0.0f, 1, 0.0f }, { SAW, HOUSE, 20.0f, -13.5f, 0.0f, 1, 0.3f },
@@ -224,7 +225,7 @@ static void moveTrap(const Trap& trap, float t)
 		part.rotation.z = -glm::degrees(part.position.x / SAW_RADIUS);
 		break;
 	case STOMPER:
-		part.position.y = 3.0f - 3.0f * goAndReturn(t, 0.40f, 0.46f, 0.65f, 1.0f);
+		part.position.y = 3.0f - 0.3f * goAndReturn(t, 0.26f, 0.29f, 0.40f, 0.46f) - 3.0f * goAndReturn(t, 0.40f, 0.46f, 0.65f, 1.0f);
 		break;
 	case FIRE:
 		part.scale.y = 3.6f * goAndReturn(t, 0.45f, 0.55f, 0.90f, 1.0f);

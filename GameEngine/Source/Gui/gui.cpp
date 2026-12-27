@@ -128,7 +128,7 @@ static void drawBackground()
 
 static void showControls()
 {
-	ImGui::Text("W A S D - run, Shift - sprint, Space - jump (twice in the air)");
+	ImGui::Text("W A S D - run, Shift - sprint, Space - jump, again in the air - double jump");
 	ImGui::Text("Arrows or right mouse button - turn the camera");
 	ImGui::Text("E - take or use, I - inventory, Esc - pause");
 	ImGui::Text("F5 - save, F9 - load");
@@ -190,7 +190,7 @@ static void drawMenu()
 	ImGui::PushFont(nullptr, 15.0f);
 	ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
 	ImGui::BeginChild("Controls", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_AutoResizeY);
-	ImGui::Text("With Duncan everything is 20%% faster.");
+	ImGui::Text("With Duncan the traps, the barrels and Chef are 20%% faster.");
 	showControls();
 	ImGui::EndChild();
 	ImGui::PopStyleColor();
@@ -314,11 +314,13 @@ static void drawMarker()
 		return;
 
 	glm::vec3 place = target->getWorldPosition();
+	if (glm::distance(place, player.node->position) < 3.0f)
+		return;
 	glm::vec4 point = getViewProjection() * glm::vec4(place + glm::vec3(0.0f, 0.8f, 0.0f), 1.0f);
 
 	// Division by w gives the place on the screen, between -1 and 1. A negative w means behind the camera
 	float x = point.x / std::max(point.w, 0.1f);
-	float y = glm::clamp(point.y / std::max(point.w, 0.1f), -0.5f, 0.8f);
+	float y = glm::clamp(point.y / std::max(point.w, 0.1f), -0.5f, 0.25f);
 	if (point.w < 0.0f || std::abs(x) > 0.92f)
 	{
 		x = point.x > 0.0f ? 0.92f : -0.92f;
@@ -421,7 +423,7 @@ static void drawInventory(std::vector<ItemView>& views)
 		ImGui::SameLine();
 		if (ImGui::Button("Use", ImVec2(half, 0.0f)))
 		{
-			gameState = PLAYING;		// first, because the last ingredient changes the state again
+			gameState = currentTask == TASK_RECIPE ? INVENTORY : PLAYING;		// first, because the last ingredient changes the state again
 			useItem(chosen);
 		}
 	}
@@ -438,6 +440,8 @@ static void drawPauseWindow()
 	showTitle("Paused", 38.0f);
 	if (wideButton("Continue"))
 		gameState = PLAYING;
+	if (wideButton("Back to the last checkpoint"))
+		loadCheckpoint();
 	if (wideButton("Save game"))
 		saveGame();
 	if (wideButton("Load game"))

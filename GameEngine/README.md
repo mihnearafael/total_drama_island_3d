@@ -39,7 +39,7 @@ Win and you are the Total Drama Island Champion, with a rank from C to S. Marshm
 | F5, F9 | Save, load |
 | Esc | Pause |
 
-Gwen is the normal game. With Duncan everything is 20% faster.
+Gwen is the normal game. With Duncan the traps, the barrels and Chef are 20% faster.
 
 Water and hard hits cost a whole heart, soft hits and Chef's ladle cost half a heart. The campfires on the trails are checkpoints and fill your hearts.
 

@@ -370,7 +370,7 @@ static void tryFlag(int task, const char* name, bool withKey)
 			hideEnemies(); player.hearts = 3; heldItem = NO_ITEM;
 			place(p); step(0.001);
 			bool inReach = glm::distance(glm::vec2(player.node->position.x, player.node->position.z), glm::vec2(flag.x, flag.z)) < 3.5f && std::abs(flag.y - player.node->position.y) < 3.5f;
-			check(inReach == (getHint() == std::string("E: take the ") + name), std::string("wrong hint near ") + name + " at " + std::to_string(distance));
+			check(inReach == (getHint() == std::string("E: take ") + name), std::string("wrong hint near ") + name + " at " + std::to_string(distance));
 			if (!inReach) { key(GLFW_KEY_E, true); step(0.001); key(GLFW_KEY_E, false); step(0.001); }
 			check(currentTask == task && scene->find(name)->visible && !hasItem(task), std::string(name) + " was taken from too far away: " + std::to_string(distance));
 		}
@@ -1658,6 +1658,114 @@ static void testStates(unsigned seed)
 	std::cout << "states:"; for (int c : counts) std::cout << " " << c; std::cout << std::endl;
 }
 
+// ---------- places where a player gets in but not out again
+
+// Can a body that stands here get at least 1.5 m away, in any of 16 directions, walking or with a double jump?
+static bool isTrapped(glm::vec3 start, int rate)
+{
+	for (int jump = 0; jump < 2; jump++)
+		for (int d = 0; d < 16; d++)
+		{
+			float angle = glm::radians(22.5f * d);
+			glm::vec3 p = start, v(0); bool ground = true, again = true;
+			for (int i = 0; i < rate * (jump + 1); i++)
+			{
+				if (jump && i == 0) v.y = 10;
+				if (jump && i == rate * 2 / 5 && again) { v.y = 6; again = false; }
+				v.x = 6.75f * std::cos(angle); v.z = 6.75f * std::sin(angle);
+				moveBody(p, v, ground, 1.0f / rate);
+				if (glm::length(glm::vec2(p.x - start.x, p.z - start.z)) > 1.5f || (currentScene == CAMP && p.y < WATER_LEVEL - 0.6f)) return false;
+			}
+		}
+	return true;
+}
+
+// The same in the real game, where things move: presses random keys for 20 s
+static bool isTrappedWithKeys(glm::vec3 start, int rate, std::mt19937& random)
+{
+	place(start, (float)(random() % 360));
+	bool isTrapped = true;
+	for (int i = 0; i < 40 && isTrapped; i++)
+	{
+		for (int k : { GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D }) key(k, random() % 5 < 2);
+		key(GLFW_KEY_LEFT_SHIFT, random() % 2);
+		int jump = random() % 3 ? rate / 10 : -1, again = jump + rate / 5 + random() % (rate / 4);
+		for (int k = 0; k < rate / 2 && isTrapped; k++)
+		{
+			player.hearts = 3;
+			key(GLFW_KEY_SPACE, jump >= 0 && (k == jump || k == jump + 1 || k == again || k == again + 1));
+			step(1.0 / rate);
+			glm::vec3 p = player.node->position;
+			isTrapped = glm::length(glm::vec2(p.x - start.x, p.z - start.z)) < 1.5f;
+		}
+	}
+	releaseKeys();
+	return isTrapped;
+}
+
+// Walks and jumps at every solid object of a scene from all sides, and then tries to get away
+static void testTrappedPlayer(int sceneNumber, unsigned part, unsigned parts, int tries)
+{
+	startScene(sceneNumber); hideEnemies();
+	struct Thing { std::string name; glm::vec3 place; float size; };
+	std::vector<Thing> things;
+	std::function<void(const Node&)> visit = [&](const Node& n)
+	{
+		std::vector<Triangle> triangles;
+		if (n.solid == SOLID && n.name.find("Wall") == std::string::npos && n.name.find("wall") == std::string::npos) addTriangles(n, { glm::vec3(-10000), glm::vec3(10000) }, triangles);
+		if (!triangles.empty())
+		{
+			glm::vec3 low(1e6f), high(-1e6f);
+			for (const Triangle& t : triangles) for (glm::vec3 p : { t.a, t.b, t.c }) { low = glm::min(low, p); high = glm::max(high, p); }
+			glm::vec3 middle = (low + high) / 2.0f;
+			if (high.x - low.x < 25 && high.z - low.z < 25) things.push_back({ n.name, middle, 0.5f * std::max(high.x - low.x, high.z - low.z) });
+		}
+		for (auto& c : n.children) visit(*c);
+	};
+	visit(*scene);
+
+	std::mt19937 random(part + 1000 * tries);
+	std::uniform_real_distribution<float> u(0, 1);
+	int runs = 0, looked = 0, suspects = 0;
+	for (size_t k = part % parts; k < things.size(); k += parts)
+	{
+		const Thing& thing = things[k]; looked++;
+		for (int n = 0; n < tries; n++)
+		{
+			float angle = 6.283f * u(random), away = 1.0f + (thing.size + 4.0f) * u(random);
+			glm::vec3 p = onGround(thing.place.x + away * std::cos(angle), thing.place.z + away * std::sin(angle)), start = p, v(0);
+			bool isFree = currentScene == KITCHEN || p.y > WATER_LEVEL;
+			for (int h = 0; h < 12 && isFree; h++) isFree = getOverlap(p + glm::vec3(0, 0.2f * h, 0)) < 0.001f;		// somebody could fall down to this place
+			if (!isFree || getFreeDistance(p + glm::vec3(0, 2, 0), glm::vec3(0, -1, 0), 1.8f, 0.15f) < 1.8f) continue;
+			int rate = u(random) < 0.7f ? 120 : 240;
+			float aim = std::atan2(thing.place.z - p.z, thing.place.x - p.x) + (u(random) - 0.5f) * 1.2f;
+			float speed = u(random) < 0.5f ? 6.75f : 4.5f, first = u(random) < 0.4f ? 9.0f : 0.5f * u(random), second = first + 0.1f + 0.9f * u(random);
+			float release = u(random) < 0.5f ? 9.0f : 1.5f * u(random), turnAt = u(random) < 0.4f ? 1.2f * u(random) : 9.0f, turnTo = aim + 4.0f * (u(random) - 0.5f);
+			bool ground = true, again = true, isWet = false;
+			for (int i = 0; i < 2.5f * rate && !isWet; i++)
+			{
+				float t = (float)i / rate, way = t > turnAt ? turnTo : aim, pace = t < release ? speed : 0;
+				if (i == (int)(first * rate) && ground) v.y = 10;
+				if (i == (int)(second * rate)) { if (ground) v.y = 10; else if (again) { v.y = 6; again = false; } }
+				v.x = pace * std::cos(way); v.z = pace * std::sin(way);
+				moveBody(p, v, ground, 1.0f / rate);
+				isWet = currentScene == CAMP && p.y < WATER_LEVEL - 0.6f;
+			}
+			if (isWet) continue;
+			runs++;
+			if (isTrapped(p, rate) && isTrapped(start, rate)) { std::cout << "closed place: " << thing.name << " " << start.x << " " << start.z << std::endl; continue; }	// nobody can get in there
+			if (isTrapped(p, rate) && ++suspects && isTrappedWithKeys(p, rate, random))
+			{
+				std::ostringstream text;
+				text << "trapped at the " << thing.name << " (" << thing.place.x << ", " << thing.place.z << "): place " << p.x << " " << p.y << " " << p.z << ", " << rate << " steps, start " << start.x << " " << start.z << ", aim " << aim << ", speed " << speed << ", jumps " << first << " " << second << ", release " << release << ", turn " << turnAt << " " << turnTo;
+				check(false, text.str());
+				break;		// the next object
+			}
+		}
+	}
+	std::cout << things.size() << " solid objects, " << looked << " of them tried with " << runs << " runs, " << suspects << " places tried with real keys" << std::endl;
+}
+
 void runRules(const std::string& name, unsigned number)
 {
 	int before = failures;
@@ -1676,6 +1784,8 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "terrain") testTerrain();
 	else if (name == "shortcuts") testShortcuts();
 	else if (name == "octree") testOctree(number, 20000);
+	else if (name == "trapped1") testTrappedPlayer(CAMP, number % 100, 8, 60 + number / 100 * 100);
+	else if (name == "trapped2") testTrappedPlayer(KITCHEN, number % 100, 4, 60 + number / 100 * 100);
 	else if (name == "feet") testFeet(number, 400);
 	else if (name == "barrels") testBarrels();
 	else if (name == "traps") testTraps();
@@ -1703,7 +1813,7 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "scenes") testScenes(number < 10 ? 150 : number);
 	else if (name == "sizes") testSizes();
 	else if (name == "long") testLong(number < 10 ? 1200 : number);
-	else if (name == "quit") { quitExpected = true; toState((GameState)number); click("Quit"); frame(); frame(); check(false, "the Quit button does not close the game"); }
+	else if (name == "quit") { quitExpected = true; toState(number % 2 == 0 ? MENU : PAUSED); check(click("Quit"), "no Quit button"); frame(); frame(); check(false, "the Quit button does not close the game"); }
 	else if (name == "close") { quitExpected = true; toState((GameState)number); glfwSetWindowShouldClose(window.getWindow(), GLFW_TRUE); frame(); frame(); check(false, "the window does not close"); }
 	else check(false, "unknown test " + name);
 	std::cout << name << " " << number << ": " << failures - before << " failures, " << (long)(simulatedTime - start) << " s of play" << std::endl;
