@@ -47,8 +47,9 @@ static void toMenu()
 		if (gameState == PLAYING) tap(GLFW_KEY_ESCAPE);
 		if (gameState == PAUSED) { step(); click("Main menu"); }
 		if (gameState == LOST || gameState == WON) { step(); click("Main menu (Enter)"); }
-		step(); step();
+		step();
 	}
+	step(); step();		// the menu needs a few frames until its buttons are there
 	check(gameState == MENU, "no way to the menu from state " + std::to_string(gameState));
 }
 
