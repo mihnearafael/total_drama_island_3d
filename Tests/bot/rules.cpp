@@ -1920,13 +1920,14 @@ static void testWedged(unsigned seed)
 	{
 		float angle = 6.283f * (random() % 1000) / 1000;
 		place(onGround(71.8f, -88.0f), glm::degrees(angle));
-		glm::vec3 last = player.node->position;
+		glm::vec3 last = player.safePosition = player.node->position;
 		key(GLFW_KEY_W, true);
 		for (int i = 0; i < 300; i++)
 		{
 			key(GLFW_KEY_SPACE, k % 2 && i % 40 < 3);
 			step(1.0 / 60);
-			check(glm::distance(player.node->position, last) < 0.6f, "the rescue moved a free player");
+			bool wasFree = getOverlap(last) < 0.001f;		// some runs end in the gap, then the rescue is right
+			check(!wasFree || glm::distance(player.node->position, last) < 0.6f, "the rescue moved a free player");
 			last = player.node->position;
 		}
 		releaseKeys(); step();
