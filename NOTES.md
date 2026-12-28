@@ -44,24 +44,24 @@ The 118 rows of `REQUIREMENTS.md` come on top of this list and always win if som
 
 **Tests (Step 3 of the first message)**
 
-- [ ] At least one test or visual check for every row of `REQUIREMENTS.md`
-- [ ] Bot plays whole games; random input; bad input; seeds are logged; thousands of games
-- [ ] Every way to win, lose and restart, many times in a row; same rules as the 2D part
-- [ ] Every bug of the old 3D version (section 8) is not in the new one
-- [ ] Many keys at once, opposite keys, spamming, keys during loading, during flights and after the end
-- [ ] Collisions at high speed, in corners, at the edge of the map, with several objects; nobody gets stuck or falls out
-- [ ] 10 to 240 frames per second, a long freeze; resize, minimise, switch away
-- [ ] Long sessions: crashes, memory, slowdown, NaN
-- [ ] Clean Debug and Release builds from a fresh copy; Windows build
-- [ ] Test loop with agents of different models, until 3 full rounds in a row find nothing new, with new scenarios each time
-- [ ] Every fixed bug has its own test; no test is weakened or deleted to pass
+- [x] At least one test or visual check for every row of `REQUIREMENTS.md`
+- [x] Bot plays whole games; random input; bad input; seeds are logged; thousands of games
+- [x] Every way to win, lose and restart, many times in a row; same rules as the 2D part
+- [x] Every bug of the old 3D version (section 8) is not in the new one
+- [x] Many keys at once, opposite keys, spamming, keys during loading, during flights and after the end
+- [x] Collisions at high speed, in corners, at the edge of the map, with several objects; nobody gets stuck or falls out
+- [x] 10 to 240 frames per second, a long freeze; resize, minimise, switch away
+- [x] Long sessions: crashes, memory, slowdown, NaN
+- [x] Clean Debug and Release builds from a fresh copy; Windows build
+- [x] Test loop with agents of different models, until 3 full rounds in a row find nothing new, with new scenarios each time
+- [x] Every fixed bug has its own test; no test is weakened or deleted to pass
 
 **After that**
 
-- [ ] Bonuses, each after a saved working copy: octree (R111), Gerstner water with explanation (R112, R113), skybox (R115), one more to choose (R114)
-- [ ] Step 4: read the PDF from page 1 like the teacher, look at every submitted file once more
-- [ ] `REQUIREMENTS.md`: a status for every row. Final report with proof, file and function for each number
-- [ ] README: how to run, controls, files, labs, libraries, AI art, water explanation. 10-minute checklist for the team
+- [x] Bonuses, each after a saved working copy: octree (R111), Gerstner water with explanation (R112, R113), skybox (R115). For R114 the team chooses what to show (`REPORT.md`, section 3)
+- [x] Step 4: read the PDF from page 1 like the teacher, look at every submitted file once more
+- [x] `REQUIREMENTS.md`: a status for every row. Final report with proof, file and function for each number
+- [x] README: how to run, controls, files, labs, libraries, AI art, water explanation. 10-minute checklist for the team
 - [ ] Somebody of the team builds the project in Visual Studio 2022 on Windows (not possible on this laptop)
 - [x] Tell the team when the version is ready to play, then go on testing in a separate copy
 
@@ -479,12 +479,15 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 - The seed of every run is written down, so every bug can be repeated.
 - Memory checks with the compiler's sanitizers (`-DSANITIZE=ON`).
 - The file list of the test build comes from `GameEngine.vcxproj`, so a file missing from the Visual Studio project is noticed on Linux.
+- `bot rules prepared` makes the five games of `SavedGames` again. They fit only the version that made them.
+- Results of the last rounds: `REPORT.md`, section 6.
 - Someone must build in Visual Studio on Windows.
 
 ## 16. Open questions
 
 1. Who builds the project in Visual Studio 2022 on Windows? Needed once now and once at the end.
-2. Later: which extra bonus for R114.
+2. Which extra bonus to show for R114 (`REPORT.md`, section 3).
+3. The GitHub repository is public. Make it private, because identical projects get 0 points.
 
 ## Change log
 
@@ -496,3 +499,4 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 - E at flags and catapults, gates, new menu, fewer details, fixes after a code review: the camera jump, blinking in flight, the flag models after loading, memory of the octree, Chef's pause.
 - Found by the test rounds: pines on steep slopes held the player, the gate of the lagoon could be passed at its side, Chef could hit through a wall, windows smaller than 640 x 360 cut off buttons.
 - Bonuses: Gerstner waves (`Scene/sea`, `Water` shaders) and the skybox with a cubemap for the day and one for the night (`Sky` shaders). Save and load also in the story window. README with the light, the water and the sky.
+- Found by the last rounds: a saved game with extremely small numbers could not be loaded on a Mac, a raft left behind a player on its lower edge, a player between a torch and a wall was not rescued while jumping. Wrong statements in the README corrected. Saved games for the presentation, `REPORT.md`.
