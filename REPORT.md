@@ -26,7 +26,7 @@ For the team. This file, `REQUIREMENTS.md`, `NOTES.md`, `Tests` and `SavedGames`
 | 5:00 | Take the tomato with E, open the inventory (I), choose it, "Hold" | It turns as a 3D model with a description, then it is in the hand and follows every move |
 | 6:00 | Let Chef follow you around the table and into another room | He walks around the furniture |
 | 7:00 | Load the prepared game `5_at_the_table.txt` (see below), walk to the big table, put a wrong ingredient, then the right ones | After a wrong one Chef gives everything back. At the end: the champion window with a rank |
-| 8:30 | Load the prepared game `1_red_flag.txt`, take the flag with E, then the catapult | The next task appears, you fly back to the camp |
+| 8:30 | Load the prepared game `1_red_flag.txt`, run to the flag and press E, then press E at the catapult | The next task appears, you fly back to the camp |
 | 9:30 | Change the size of the window, minimise it, come back, Esc, "Quit" | Nothing breaks, the program closes |
 
 **Prepared games.** The jury will not wait until you have finished all trials, so the folder `SavedGames` has a game at each important place: before the three flags, at Chef's door with the key, and at the table with all ten ingredients. To use one, copy it as `savegame.txt` into the folder where the game runs (on Windows `GameEngine/Bin`, beside `GameEngine.exe`) and press "Load game". They fit only this version: after a change of a scene the game refuses older files. Then play there yourself and press F5, or run the test `bot rules prepared`, which makes all five again.
