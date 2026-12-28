@@ -76,7 +76,7 @@ Points of Part 2: 6 + 3 + 2 + 1 + 2 + 2 + 2 + 2 + 5 = **25**. Bonus: 2 + 3 + 1 +
 | R44 | "By using the game engine framework available on Moodle, implement advanced functionalities required for a 3D mini-game." | 3 | 25 | Must | Same proof as R24, plus every row below. | todo |
 | R45 | "You MUST keep all modern OpenGL concepts (this includes shaders, vbo, ibo, vao and so on)." | 3 | 25 | Must | Same proof as R25. | todo |
 | R46 | "Deprecated OpenGL functions are not allowed in your code AND WILL LEAD TO LOSING ALL THE 25 POINTS." | 3 | -25 | Must | Same proof as R26. | todo |
-| R47 | "WRONG (old) example of drawing a square:" ... "glBegin( GL_POLYGON );" ... "glColor3f( 0, 1, 0 );" ... "glVertex3f( -1, -1, 0 );" ... "glEnd();" | 3 | - | Must | The search finds no `glBegin`, `glEnd`, `glVertex*`, `glColor*`, `GL_POLYGON`, `GL_QUADS`, matrix stack or `glLight*`. | todo |
+| R47 | "WRONG (old) example of drawing a square:" ... "glBegin( GL_POLYGON );" ... "glColor3f( 0, 1, 0 );" ... "glVertex3f( -1, -1, 0 );" ... "glEnd();" | 3 | - | Must | The search in `Source` finds no `glBegin`, `glEnd`, `glVertex*`, `glColor*`, `GL_POLYGON`, `GL_QUADS`, matrix stack or `glLight*`. | todo |
 | R48 | "CORRECT (modern) - see the labs" | 3 | - | Must | Objects are drawn like in Labs 2, 3 and 10. | todo |
 
 ## Part 2, the scenes (page 4)

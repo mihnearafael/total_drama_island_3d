@@ -1982,6 +1982,161 @@ static void testSwallowed(int sceneNumber, unsigned seed)
 	std::cout << looked << " players at moving traps, " << inside << " times something was closed around them for a moment" << std::endl;
 }
 
+// Two saved games line by line. The arms and legs are left out: after loading, a step of the walk begins again
+static void compareSaves(const std::string& a, const std::string& b, const std::string& what)
+{
+	std::istringstream x(a), y(b); std::string l, m; int bad = 0, line = 0;
+	std::getline(x, l); std::getline(y, m);		// checksum
+	while (std::getline(x, l))
+	{
+		if (!std::getline(y, m)) { check(false, what + ": shorter"); return; }
+		line++;
+		std::istringstream u(l), v(m); std::string s, t; bool same = true;
+		while (u >> s) { if (!(v >> t)) { same = false; break; } if (s != t) { char* e; double p = strtod(s.c_str(), &e); if (*e) same = false; else if (std::abs(p - atof(t.c_str())) > 2e-3) same = false; } }
+		if (!same && l.find("Arm\"") == std::string::npos && l.find("Leg\"") == std::string::npos && ++bad < 6) check(false, what + " line " + std::to_string(line) + ": [" + l + "] / [" + m + "]");
+	}
+}
+
+// Save, play N frames, save; load the first save, play the same frames again: the second save must be the same
+static void testReplay(unsigned seed)
+{
+	std::mt19937 random(seed);
+	std::uniform_real_distribution<float> u(0, 1);
+	const int keys[] = { GLFW_KEY_W, GLFW_KEY_W, GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_D, GLFW_KEY_S };
+	int kinds[8] = {};
+	for (int run = 0; run < 12; run++)
+	{
+		int scn = run % 2 ? KITCHEN : CAMP;
+		startScene(scn, random() % 2);
+		std::string what = "seed " + std::to_string(seed) + " run " + std::to_string(run);
+		int kind = 0;
+		if (scn == CAMP)
+		{
+			kind = random() % 5; kinds[kind]++;
+			int task = random() % 3; setTask(task);
+			const int trails[3][3] = { { ALLEY_1, ALLEY_2, ALLEY_3 }, { LAGOON, LAGOON, LAGOON }, { MOUNTAIN_1, MOUNTAIN_2, MOUNTAIN_3 } };
+			int trail = trails[task][random() % 3];
+			float along = 5 + u(random) * (task == 1 ? 170 : 75);
+			glm::vec3 p = getTrailPlace(trail, along, task == 1 ? 0 : 6 * u(random) - 3);
+			if (task == 1) { auto& pl = environment->find("Platforms")->children; Node* n = pl[random() % pl.size()].get(); p = n->position + glm::vec3(0, 0.3f, 0); }
+			place(p + glm::vec3(0, 0.05f, 0), getTrailTurn(trail) + (random() % 2 ? 0 : 180));
+			player.safePosition = p;
+			if (kind == 1) { throwPlayer(p); }
+			if (kind == 2) { setTask(TASK_CABIN); doorOpen = true; place(onGround(13, 2)); }
+			if (kind == 3) { player.hearts = 0.5f; }
+		}
+		else
+		{
+			setTask(random() % 2 ? TASK_INGREDIENTS : TASK_RECIPE);
+			for (int i = FIRST_INGREDIENT; i <= LAST_INGREDIENT; i++) if (random() % 3 == 0 || currentTask == TASK_RECIPE) { scene->find(ITEMS[i].name)->visible = false; addItem(i); }
+			glm::vec3 p;
+			do p = glm::vec3(u(random) * 70 - 35, 0.01f, u(random) * 32 - 24); while (getOverlap(p) > 0);
+			place(p, u(random) * 360);
+		}
+		player.hearts = std::max(player.hearts, 0.5f);
+		auto play = [&](std::mt19937 r, int n)
+		{
+			for (int i = 0; i < n; i++)
+			{
+				if (i % 20 == 0) { releaseKeys(); if (r() % 5) key(keys[r() % 6], true); if (r() % 3 == 0) key(GLFW_KEY_LEFT_SHIFT, true); }
+				if (i % 23 == 5) key(GLFW_KEY_SPACE, true);
+				if (i % 23 == 7) key(GLFW_KEY_SPACE, false);
+				frame();
+			}
+			releaseKeys();
+		};
+		std::mt19937 before(random()), after(random());
+		play(before, 5 + random() % 250);
+		if (gameState != PLAYING) continue;
+		frame();
+		key(GLFW_KEY_F5, true); frame(); key(GLFW_KEY_F5, false);
+		if (gameState != PLAYING) continue;
+		std::string first = readAll("savegame.txt");
+		std::mt19937 rng = randomNumbers;
+		int n = 30 + random() % 300;
+		frame(); play(after, n); frame();
+		if (gameState != PLAYING) continue;
+		key(GLFW_KEY_F5, true); frame(); key(GLFW_KEY_F5, false); frame();
+		std::string end1 = readAll("savegame.txt");
+		if (gameState != PLAYING) continue;
+		writeAll("savegame.txt", first);
+		if (random() % 2) startScene(scn == CAMP ? KITCHEN : CAMP);
+		key(GLFW_KEY_F9, true); frame(); key(GLFW_KEY_F9, false);
+		while (gameState == LOADING) frame();
+		check(gameState == PLAYING, what + " did not load"); readWorld();
+		randomNumbers = rng;
+		frame(); play(after, n); frame();
+		if (gameState != PLAYING) { check(false, what + " other state after load " + std::to_string(gameState)); continue; }
+		key(GLFW_KEY_F5, true); frame(); key(GLFW_KEY_F5, false); frame();
+		compareSaves(end1, readAll("savegame.txt"), what + " scene " + std::to_string(scn) + " kind " + std::to_string(kind) + " n " + std::to_string(n));
+	}
+	for (int k : kinds) std::cout << k << " ";
+	std::cout << std::endl;
+}
+
+// Many keys in the same frame at the moments where something happens
+static void testCombo(unsigned seed)
+{
+	std::mt19937 random(seed);
+	const int keys[] = { GLFW_KEY_E, GLFW_KEY_I, GLFW_KEY_ESCAPE, GLFW_KEY_F5, GLFW_KEY_F9, GLFW_KEY_ENTER, GLFW_KEY_SPACE };
+	std::remove("savegame.txt");
+	int where[8] = {}, wins = 0, losses = 0;
+	startScene(CAMP, seed % 2);
+	int scn = CAMP;
+	for (int n = 0; n < 200; n++)
+	{
+		if (gameState == LOADING) waitForScene();
+		if (n % 40 == 0) { scn = (n / 40) % 2 ? KITCHEN : CAMP; startScene(scn, random() % 2); }
+		if (gameState == STORY) tap(GLFW_KEY_ENTER);
+		if (gameState == INVENTORY || gameState == PAUSED) tap(GLFW_KEY_ESCAPE);
+		while (gameState == PLAYING && player.flightTime > 0) step();		// first let the flight end
+		if (gameState != PLAYING) startScene(scn, random() % 2);
+		int kind = random() % 6; where[kind]++;
+		player.hearts = std::max(player.hearts, 1.0f);
+		if (currentScene == CAMP)
+		{
+			hideEnemies();
+			if (currentTask <= TASK_GOLDEN_FLAG && kind == 0) { glm::vec3 f = scene->find(ITEMS[currentTask].name)->getWorldPosition() + glm::vec3(2.0f, 0, 0); f.y = std::max(getGroundHeight(f.x, f.z), 0.2f) + 0.001f; place(f); }
+			else if (currentTask >= 1 && kind == 1) { glm::vec3 f = scene->find("Catapult " + std::to_string(std::min(currentTask, 3)))->getWorldPosition() + glm::vec3(2.0f, 0.3f, 0); place(f); }
+			else if (kind == 2) { setTask(TASK_CABIN); if (!hasItem(KEY) && !doorOpen) { addItem(KEY); } glm::vec3 d = scene->find("Door")->getWorldPosition() + glm::vec3(0.6f, 0, 1.2f); d.y = getGroundHeight(d.x, d.z) + 0.001f; place(d); }
+			else if (kind == 3) { place(glm::vec3(60, -0.5f, 30)); player.onGround = false; player.hearts = random() % 2 ? 1.0f : 3.0f; }
+		}
+		else
+		{
+			if (kind <= 2 && (currentTask != TASK_RECIPE || placedIngredients == 0))
+			{
+				for (int i = FIRST_INGREDIENT; i <= LAST_INGREDIENT; i++) if (!hasItem(i)) { scene->find(ITEMS[i].name)->visible = false; addItem(i); }
+				setTask(TASK_RECIPE);
+				if (placedIngredients == 0) { while (placedIngredients < 9) { place(glm::vec3(0, 0.001f, 0.6f)); useItem(recipe[placedIngredients]); if (placedIngredients == 0) break; } }
+				place(glm::vec3(0, 0.001f, 0.6f)); if (placedIngredients < 10 && hasItem(recipe[placedIngredients])) holdItem(recipe[placedIngredients]);
+			}
+			else if (kind == 3) { player.hearts = 0.5f; glm::vec3 c = scene->find("Chef")->position; place(glm::vec3(c.x + 1.0f, 0.001f, c.z)); }
+		}
+		step(0.001);
+		if (gameState != PLAYING) continue;
+		int down = random() % 128;
+		double dt = random() % 4 == 0 ? 0.1 : 1 / 60.0;
+		for (int i = 0; i < 7; i++) if (down & 1 << i) key(keys[i], true);
+		step(dt);
+		releaseKeys();
+		for (int i = 0; i < (int)(random() % 120); i++) step();
+		if (gameState == WON) wins++;
+		if (gameState == LOST) losses++;
+		std::string what = "seed " + std::to_string(seed) + " n " + std::to_string(n) + " keys " + std::to_string(down) + " kind " + std::to_string(kind);
+		if (gameState == PLAYING) check(player.hearts > 0, what + " playing without hearts");
+		if (gameState == LOST) { step(); click("Try again from the last checkpoint"); waitForScene(); check(gameState == PLAYING && player.hearts == 3, what + " no new try"); }
+		std::string save = readAll("savegame.txt");
+		size_t h = save.find("\nhearts "); if (h != std::string::npos) check(atof(save.c_str() + h + 8) > 0, what + " saved without hearts");
+		if (gameState == PLAYING)
+		{
+			for (int i : inventory) check(std::count(inventory.begin(), inventory.end(), i) == 1, what + " item twice");
+			for (int t = 0; t < std::min(currentTask, 3); t++) if (currentScene == CAMP && kind == 99) check(hasItem(t), what + " flag missing");
+			if (currentScene == KITCHEN) for (int i = FIRST_INGREDIENT; i <= LAST_INGREDIENT; i++) if (currentTask == TASK_RECIPE) { bool placed = std::find(recipe.begin(), recipe.begin() + placedIngredients, i) != recipe.begin() + placedIngredients; check(placed != hasItem(i), what + " ingredient lost or doubled: " + ITEMS[i].name); }
+		}
+	}
+	std::cout << "kinds:"; for (int c : where) std::cout << " " << c; std::cout << " wins " << wins << " losses " << losses << std::endl;
+}
+
 void runRules(const std::string& name, unsigned number)
 {
 	int before = failures;
@@ -2011,6 +2166,8 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "alltraps") testEveryTrap(number < 2 ? CAMP : KITCHEN, number % 2);
 	else if (name == "blind") { startScene(CAMP, number % 2); hideEnemies(); testBlindRunner(100); }
 	else if (name == "grease") testGrease();
+	else if (name == "replay") testReplay(number);
+	else if (name == "combo") testCombo(number);
 	else if (name == "recipe") testRecipe(number);
 	else if (name == "flags") testFlagsAndCatapults();
 	else if (name == "itemmodels") testItemModels();
