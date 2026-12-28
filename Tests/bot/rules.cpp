@@ -997,6 +997,14 @@ static void testGrease()
 		std::cout << (onIt ? "grease" : "floor") << ": slides " << slid << " m" << std::endl;
 		check(onIt ? slid > 1.0f && slid < 4.0f : slid < 0.1f, "wrong way on the grease");
 	}
+	// Whoever stands on grease for long has a speed smaller than any normal float. A game that was saved then must load too
+	place(grease + glm::vec3(0.5f, 0.001f, 0), -90); step();
+	key(GLFW_KEY_W, true); for (int i = 0; i < 5; i++) { chefWaitTime = 1e6f; step(); } releaseKeys();
+	for (int i = 0; i < 90 * 60; i++) { chefWaitTime = 1e6f; player.hearts = 3; step(); }
+	glm::vec3 slow = player.velocity;
+	std::cout << "speed after 90 s on grease: " << slow.x << std::endl;
+	tap(GLFW_KEY_F5); tap(GLFW_KEY_F9); while (gameState == LOADING) step();
+	check(gameState == PLAYING && slow.x != 0 && std::abs(player.velocity.x) <= std::abs(slow.x), "a game saved on grease does not load");
 }
 
 // ---------- spikes, water, idol, hearts, marshmallows
@@ -1772,6 +1780,25 @@ static bool isTrappedWithKeys(glm::vec3 start, glm::vec3 lastFree, int rate, std
 	return isTrapped;
 }
 
+// Is a place inside the box around a model?
+static bool isInBox(const Node& node, glm::vec3 place)
+{
+	glm::vec3 p = glm::vec3(glm::inverse(node.getWorldMatrix()) * glm::vec4(place, 1)), low(1e6f), high(-1e6f);
+	for (const Vertex& v : node.model->mesh->vertices) { low = glm::min(low, v.pos); high = glm::max(high, v.pos); }
+	return p.x > low.x && p.x < high.x && p.y > low.y - 0.5f && p.y < high.y && p.z > low.z && p.z < high.z;
+}
+
+// The moving traps are hollow, but nobody can get in, so no test may start there
+static bool isInSomeTrap(glm::vec3 place)
+{
+	for (auto& e : enemies->children)
+	{
+		Node* part = e->find("Part");
+		if (part != nullptr && part->solid == MOVING && e->name != "Spinner" && isInBox(*part, place)) return true;
+	}
+	return false;
+}
+
 // Walks and jumps at every solid object of a scene from all sides, and then tries to get away
 static void testTrappedPlayer(int sceneNumber, unsigned part, unsigned parts, int tries)
 {
@@ -1803,7 +1830,7 @@ static void testTrappedPlayer(int sceneNumber, unsigned part, unsigned parts, in
 		{
 			float angle = 6.283f * u(random), away = 1.0f + (thing.size + 4.0f) * u(random);
 			glm::vec3 p = onGround(thing.place.x + away * std::cos(angle), thing.place.z + away * std::sin(angle)), start = p, v(0);
-			bool isFree = currentScene == KITCHEN || p.y > WATER_LEVEL;
+			bool isFree = (currentScene == KITCHEN || p.y > WATER_LEVEL) && !isInSomeTrap(p);
 			for (int h = 0; h < 12 && isFree; h++) isFree = getOverlap(p + glm::vec3(0, 0.2f * h, 0)) < 0.001f;		// somebody could fall down to this place
 			if (!isFree || getFreeDistance(p + glm::vec3(0, 2, 0), glm::vec3(0, -1, 0), 1.8f, 0.15f) < 1.8f) continue;
 			int rate = u(random) < 0.7f ? 120 : 240;
@@ -1837,6 +1864,50 @@ static void testTrappedPlayer(int sceneNumber, unsigned part, unsigned parts, in
 	std::cout << things.size() << " solid objects, " << looked << " of them tried with " << runs << " runs, " << suspects << " places tried with real keys" << std::endl;
 }
 
+// Moving traps are solid but hollow. Can one of them close around a player who stands in its way or runs against it?
+static void testSwallowed(int sceneNumber, unsigned seed)
+{
+	startScene(sceneNumber, seed % 2);
+	if (sceneNumber == KITCHEN) { enemies->find("Chef")->position.x += 1000; chefWaitTime = 1e6f; }
+	std::mt19937 random(seed);
+	std::uniform_real_distribution<float> u(0, 1);
+	int looked = 0, inside = 0;
+	for (auto& e : enemies->children)
+	{
+		Node* part = e->find("Part");
+		if (part == nullptr || part->solid != MOVING) continue;
+		for (int n = 0; n < 25; n++)
+		{
+			glm::mat4 turn = glm::rotate(glm::mat4(1.0f), e->rotation.y, glm::vec3(0, 1, 0));
+			glm::vec3 p = e->position + glm::vec3(turn * glm::vec4(9.6f * u(random) - 4.8f, 0, 3.6f * u(random) - 1.8f, 0));
+			bool onLagoon = sceneNumber == CAMP && e->position.x > 40 && e->position.z > -40;
+			p.y = onLagoon ? 0.201f : getGroundHeight(p.x, p.z) + 0.001f;
+			for (int i = 0; i < (int)(240 * u(random)); i++) step(1 / 60.0);		// any moment of the cycle
+			glm::vec3 touched;
+			if (!isFreePlace(p) || touchesObject(p, *part, touched) || isInSomeTrap(p)) continue;		// nobody starts inside it
+			place(p, 360.0f * u(random));
+			looked++;
+			bool runs = u(random) < 0.6f;
+			for (int i = 0; i < 300; i++)
+			{
+				player.hearts = 3;
+				if (runs && i % 40 == 0) for (int k : { GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D }) key(k, random() % 5 < 2);
+				step(1 / 60.0);
+				if (i % 30 != 29) continue;
+				glm::vec3 now = player.node->position, free = player.safePosition;
+				if (!isTrapped(now, 120)) continue;
+				inside++;
+				releaseKeys();
+				if (isTrappedWithKeys(now, free, 120, random))
+					check(false, "swallowed by " + e->name + " (" + std::to_string(e->position.x) + " " + std::to_string(e->position.z) + ") at " + std::to_string(now.x) + " " + std::to_string(now.y) + " " + std::to_string(now.z) + ", started at " + std::to_string(p.x) + " " + std::to_string(p.z));
+				break;
+			}
+			releaseKeys();
+		}
+	}
+	std::cout << looked << " players at moving traps, " << inside << " times something was closed around them for a moment" << std::endl;
+}
+
 void runRules(const std::string& name, unsigned number)
 {
 	int before = failures;
@@ -1858,6 +1929,8 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "octree") testOctree(number, 20000);
 	else if (name == "trapped1") testTrappedPlayer(CAMP, number % 100, 8, 60 + number / 100 * 100);
 	else if (name == "trapped2") testTrappedPlayer(KITCHEN, number % 100, 4, 60 + number / 100 * 100);
+	else if (name == "swallowed1") testSwallowed(CAMP, number);
+	else if (name == "swallowed2") testSwallowed(KITCHEN, number);
 	else if (name == "feet") testFeet(number, 400);
 	else if (name == "barrels") testBarrels();
 	else if (name == "traps") testTraps();
