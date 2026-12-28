@@ -100,7 +100,7 @@ Lab 13 has not been taught yet. Lab 12 announces its topic: animations and chara
 
 | What | Version |
 | --- | --- |
-| Language | C++17 (CMake file). The Visual Studio project sets no version, so it uses the C++14 default |
+| Language | C++17 (CMake file). The Visual Studio project of the original baseline sets no version, so it uses the C++14 default; ours sets C++17 |
 | Project | Visual Studio 2022 (toolset v143), Win32. CMake 3.15 or newer |
 | OpenGL | 3.3 core, `#version 330 core` in every shader of the baseline, the labs and the old repo |
 | GLFW | 3.2.1 |
@@ -374,14 +374,14 @@ Every length and speed of the 2D game times 5. Times stay the same. So every hit
 | Time between barrels | 3.0, 2.5, 2.0 s | the same |
 | First barrel | after 2 s | the same |
 | Speed of a hard hit | 1.0 | 5.0 |
-| Spike height, part that hurts | 0.12, 70% | 0.6, 70% |
+| Spike height, part that hurts | 0.12, 70% | 0.6, the real triangles |
 | Distance for taking a flag | 0.25 | 1.25 by touching it, 3.5 with E |
 | Hearts, time without damage | 3, 1.5 s | the same |
 | Duncan | speed x 1.2, interval x 0.8 | the same, the traps and Chef also x 1.2 |
 
 - Chef: speed 3.0, so Gwen (4.5) can run away; Duncan's Chef 3.6. After a touch he waits 2 s. He plans on squares of 0.5 m.
 - North is -z. The game starts on the dock (0, 55), the centre of the camp is (0, 14).
-- Barrel Alley: 276 m, west, north, west, to (-198, -86). Mountain: 245 m, north, east, north, to (78, -181), 32 m high. Lagoon: 160 m of platforms to the east. Walls about 10 m high, the double jump reaches 3.3 m.
+- Barrel Alley: 276 m, west, north, west, to (-198, -86). Mountain: 245 m, north, east, north, to (78, -181), 32 m high. Lagoon: 145 m of platforms to the east. Walls about 10 m high, the double jump reaches 3.3 m.
 - Snow above 12 m. One day takes 120 s.
 - Chef's house: x -39 to 39, z -27 to 9. North: freezer, boiler room, butchery. South: mess hall, kitchen, pantry.
 
@@ -449,21 +449,21 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 
 | Danger | Answer |
 | --- | --- |
-| Missing or renamed file, started from another folder | At start, switch to the folder of the program. Check the files before loading, show a clear message |
+| Missing or renamed file, started from another folder | At start, switch to the folder of the program. Check that the folder with the art and the shaders is there, show a clear message. If only one single file is missing, the program stops with a message |
 | Minimised window (size 0) | Pause and skip drawing |
-| Long freeze or very low FPS | Limit the time step, fixed physics steps |
-| Damaged, old or missing save file | Read everything first, check it, only then change the game |
+| Long freeze or very low FPS | Limit the time of a frame, physics steps of at most 1/120 s |
+| Damaged, old or missing save file | Check the sum of all characters first, only then change the game |
 | Loading in the middle of an action | Nodes are found by name after loading, no old pointers are kept |
 | Changing scenes many times | The old scene is deleted before the new one; test with hundreds of changes |
 | Meshes that outlive OpenGL | All are deleted before `main` ends |
-| Barrels removed while looping over them | Index loop, as in the 2D game |
+| Barrels removed while looping over them | They are never removed, only hidden and used again |
 | Direction with length 0 (NaN) | Check the length before `normalize` |
 | Using an item that is already gone | The selection is reset when an item leaves the inventory |
 | OpenGL functions missing on Windows | `glewExperimental = true` |
 | Keys during loading, dialogs or after game over | Each state reads only its own keys |
 | Falling out of the map | The island ends in water, and in the water the player loses a heart and returns to the last safe place |
 | Something that moves presses the player against a wall | It cannot hold the player: without room the body falls past it |
-| Saved game of an older version | It is refused with a message, the running game goes on |
+| Saved game of an older version | It is refused with a message in the main menu |
 | Closed gate that is opened | An invisible moving object does not collide |
 | Player and Chef with something hollow between them | Chef only uses squares that he can reach |
 | Saved file of zeros after a power cut | Its checksum cannot be read, so it is refused |
@@ -473,8 +473,8 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 
 ## 15. Tests
 
-- `Tests/` holds a bot that is compiled together with the real game sources. It replaces only the clock, the keyboard and the mouse, so the real game loop runs, much faster than real time. Everything is C++ and CMake.
-- `bot rules <test> <number>`: 54 rule tests (list at the end of `Tests/bot/rules.cpp`). `bot monkey`: random keys and clicks. `bot trial`, `bot house`, `bot play`: a planning bot plays one trial, the house or whole games, also with mistakes on purpose. `bot script`: commands from a text, for pictures.
+- `Tests/` holds a bot that is compiled together with the real game sources. It replaces the clock, the keyboard and the mouse, and it can skip the drawing, so the real game loop runs, much faster than real time. Everything is C++ and CMake.
+- `bot rules <test> <number>`: 50 rule tests (list at the end of `Tests/bot/rules.cpp`). `bot monkey`: random keys and clicks. `bot trial`, `bot house`, `bot play`: a planning bot plays one trial, the house or whole games, also with mistakes on purpose. `bot script`: commands from a text, for pictures.
 - After every frame the bot checks: no NaN, nobody under the ground, nobody inside a wall, nobody floats, the camera is not inside something, the hearts are right.
 - The seed of every run is written down, so every bug can be repeated.
 - Memory checks with the compiler's sanitizers (`-DSANITIZE=ON`).

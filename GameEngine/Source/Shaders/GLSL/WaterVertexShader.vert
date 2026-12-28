@@ -1,7 +1,7 @@
 #version 330 core
 
 // The sea and the lagoon: Gerstner waves (GPU Gems, chapter 1, linked in the homework).
-// In a simple sine wave every point of the water only goes up and down. In a Gerstner wave it moves on a circle:
+// In a simple sine wave every point of the water only goes up and down. In a Gerstner wave it moves on an oval:
 // up and down with the sine, back and forth with the cosine. So the points gather at the top of the wave,
 // which becomes sharp, and the valleys become wide and flat, like on a real sea.
 
