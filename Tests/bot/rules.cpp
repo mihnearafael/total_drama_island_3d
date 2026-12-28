@@ -39,13 +39,16 @@ static void toMenu()
 	releaseKeys();
 	for (int b = 0; b < 3; b++) mouseButton(b, false);
 	step();
-	for (int i = 0; i < 400 && gameState == LOADING; i++) step();
-	if (gameState == STORY) tap(GLFW_KEY_ENTER);
-	if (gameState == INVENTORY) tap(GLFW_KEY_ESCAPE);
-	if (gameState == PLAYING) tap(GLFW_KEY_ESCAPE);
-	if (gameState == PAUSED) { step(); click("Main menu"); }
-	if (gameState == LOST || gameState == WON) { step(); click("Main menu (Enter)"); }
-	step(); step();
+	for (int attempt = 0; attempt < 2 && gameState != MENU; attempt++)		// Chef's door can open just now, then the next scene is loaded first
+	{
+		for (int i = 0; i < 400 && gameState == LOADING; i++) step();
+		if (gameState == STORY) tap(GLFW_KEY_ENTER);
+		if (gameState == INVENTORY) tap(GLFW_KEY_ESCAPE);
+		if (gameState == PLAYING) tap(GLFW_KEY_ESCAPE);
+		if (gameState == PAUSED) { step(); click("Main menu"); }
+		if (gameState == LOST || gameState == WON) { step(); click("Main menu (Enter)"); }
+		step(); step();
+	}
 	check(gameState == MENU, "no way to the menu from state " + std::to_string(gameState));
 }
 
