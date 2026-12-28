@@ -1294,6 +1294,80 @@ static void testLoadLater()
 	check(difference.empty(), "different after a restart: " + difference);
 }
 
+// ---------- the saved games for the presentation, in the folder SavedGames
+
+// Saves at a quiet place, loads the game again and tries that the next step of the task works with E alone
+static void saveForPresentation(const std::string& fileName, const std::string& hint)
+{
+	for (int i = 0; i < 120; i++) step();
+	check(player.hearts == 3 && player.onGround, fileName + ": the player is not safe there");
+	tap(GLFW_KEY_F5);
+	writeAll(fileName.c_str(), readAll("savegame.txt"));
+	toMenu();
+	check(click("Load game"), "no load button"); waitForScene(); step();
+	check(gameState == PLAYING, fileName + " does not load");
+	std::cout << fileName << ": task " << currentTask + 1 << ", " << getTaskTitle() << ", at " << player.node->position.x << " " << player.node->position.y << " " << player.node->position.z << std::endl;
+	for (int i = 0; i < 120 && getHint() != hint; i++) { key(GLFW_KEY_W, true); step(); }		// the player looks to the goal
+	releaseKeys();
+	check(getHint() == hint, fileName + ": E does not work after some steps forward, but '" + getHint() + "'");
+	tap(GLFW_KEY_E);
+}
+
+static void testPreparedGames()
+{
+	startScene(CAMP);
+	const char* names[] = { "Red flag", "Blue flag", "Golden flag" };
+	const char* files[] = { "1_red_flag.txt", "2_blue_flag.txt", "3_golden_flag.txt" };
+	for (int task = TASK_RED_FLAG; task <= TASK_GOLDEN_FLAG; task++)
+	{
+		glm::vec3 flag = scene->find(names[task])->getWorldPosition();
+		// 4.5 m away, with a free way to the flag
+		glm::vec3 p(1000);
+		for (float angle = 0; angle < 360 && p.x > 900; angle += 10)
+		{
+			glm::vec3 way(std::cos(glm::radians(angle)), 0, std::sin(glm::radians(angle)));
+			bool isFree = true;
+			for (float distance = 3.0f; distance <= 4.5f; distance += 0.25f)
+			{
+				glm::vec3 q = onGround(flag.x + distance * way.x, flag.z + distance * way.z);
+				q.y = std::max(q.y, 0.201f);		// the last island of the lagoon is a model
+				if (surfaceAt(q, 0.05f) < q.y - 0.1f || std::abs(q.y - flag.y) > 3.3f || !isFreePlace(q)) isFree = false;
+			}
+			if (isFree) { p = onGround(flag.x + 4.5f * way.x, flag.z + 4.5f * way.z); p.y = std::max(p.y, 0.201f); }
+		}
+		check(p.x < 900, std::string("no free way to the ") + names[task]);
+		if (p.x > 900) return;
+		placeLookingAt(p, flag);
+		saveForPresentation(files[task], std::string("E: take ") + names[task]);
+		check(currentTask == task + 1, std::string(names[task]) + " was not taken");
+	}
+	glm::vec3 keyPlace = scene->find("Key")->getWorldPosition(), door = scene->find("Door")->getWorldPosition();
+	place(onGround(keyPlace.x + 1.2f, keyPlace.z)); step(0.001); tap(GLFW_KEY_E);
+	check(hasItem(KEY), "the key was not taken");
+	placeLookingAt(onGround(door.x + 0.6f, door.z + 5.0f), door + glm::vec3(0.6f, 0, 0));
+	saveForPresentation("4_chefs_door.txt", "E: use the key");
+	check(doorOpen, "the door does not open");
+
+	for (int i = 0; i < 2000 && gameState != STORY; i++) step();
+	tap(GLFW_KEY_ENTER);
+	for (int item = FIRST_INGREDIENT; item <= LAST_INGREDIENT; item++)
+	{
+		glm::vec3 there = scene->find(ITEMS[item].name)->getWorldPosition();
+		for (float angle = 0; angle < 360 && !hasItem(item); angle += 15)
+			for (float distance : { 0.8f, 1.3f, 1.7f })
+			{
+				glm::vec3 p(there.x + distance * std::cos(glm::radians(angle)), 0.001f, there.z + distance * std::sin(glm::radians(angle)));
+				if (!isInHouse(p) || !isFreePlace(p) || hasItem(item)) continue;
+				place(p); player.hearts = 3; step(0.001); tap(GLFW_KEY_E);
+			}
+		check(hasItem(item), std::string("not taken: ") + ITEMS[item].name);
+	}
+	chefWaitTime = 6;		// a little time to look around before Chef comes
+	placeLookingAt(glm::vec3(0, 0.001f, 2.5f), glm::vec3(0));
+	saveForPresentation("5_at_the_table.txt", std::string("E: put ") + ITEMS[heldItem].name + " on the table. I: choose another one");
+	check(currentTask == TASK_RECIPE, "the recipe is not the task");
+}
+
 // ---------- R49, R72, R85, R86: many scene changes, no growing memory
 
 static void testScenes(int count)
@@ -1956,6 +2030,7 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "damaged") testDamagedSave(number);
 	else if (name == "save") testSaveForLater();
 	else if (name == "load") testLoadLater();
+	else if (name == "prepared") testPreparedGames();
 	else if (name == "scenes") testScenes(number < 10 ? 150 : number);
 	else if (name == "sizes") testSizes();
 	else if (name == "long") testLong(number < 10 ? 1200 : number);
