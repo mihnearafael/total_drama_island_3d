@@ -188,7 +188,6 @@ void updatePlayer(float dt)
 	player.velocity.x = glm::mix(player.velocity.x, direction.x * speed, grip);
 	player.velocity.z = glm::mix(player.velocity.z, direction.z * speed, grip);
 	player.impactVelocity = player.velocity;
-	glm::vec3 oldPosition = player.node->position;
 	moveBody(player.node->position, player.velocity, player.onGround, dt);
 
 	bool moves = direction != glm::vec3(0.0f);
@@ -213,9 +212,17 @@ void updatePlayer(float dt)
 			player.safePosition = player.node->position;
 	}
 
-	// The branches of a tree on a steep slope can hold the player like a wedge. Then the last free place is the way out
-	bool isHeld = moves && !isFree && glm::distance(player.node->position, oldPosition) < 0.001f;
-	player.heldTime = isHeld ? player.heldTime + dt : 0.0f;
+	// Things that stand close together can hold the player like a wedge, and small jumps on the spot do not help.
+	// Then the last free place is the way out
+	glm::vec3 way = player.node->position - player.heldPosition;
+	if ((isFree && player.onGround) || glm::length(glm::vec2(way.x, way.z)) > 0.5f)
+	{
+		player.heldPosition = player.node->position;
+		player.heldTime = 0.0f;
+	}
+	else if (moves && !isFree)
+		player.heldTime += dt;
+
 	if (player.heldTime > LONGEST_HELD_TIME)
 		player.node->position = player.safePosition;
 

@@ -1882,6 +1882,57 @@ static bool isTrappedWithKeys(glm::vec3 start, glm::vec3 lastFree, int rate, std
 	return isTrapped;
 }
 
+// The same for somebody who holds one direction and hammers Space. After at most 4 s the player must be away, or on free ground again
+static bool isTrappedWhileJumping(glm::vec3 start, glm::vec3 lastFree, std::mt19937& random)
+{
+	for (int k : { GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D })
+	{
+		place(start, (float)(random() % 360));
+		player.safePosition = lastFree;
+		int every = 10 + random() % 45;
+		bool isTrapped = true;
+		key(k, true);
+		for (int i = 0; i < 240 && isTrapped; i++)
+		{
+			player.hearts = 3;
+			key(GLFW_KEY_SPACE, i % every < 3);
+			step(1.0 / 60);
+			glm::vec3 p = player.node->position;
+			isTrapped = glm::length(glm::vec2(p.x - start.x, p.z - start.z)) < 0.5f && !(player.onGround && getOverlap(p) < 0.001f);
+		}
+		releaseKeys(); step();
+		if (isTrapped) return true;
+	}
+	return false;
+}
+
+// Round 10 found this gap between a torch and the wall of the mountain. Every small jump started the time of the rescue again
+static void testWedged(unsigned seed)
+{
+	startScene(CAMP); hideEnemies();
+	std::mt19937 random(seed);
+	glm::vec3 gap(69.6769f, 21.9604f, -86.587f), free = onGround(71.7856f, -91.5373f);
+	check(getOverlap(gap) > 0.001f, "nothing holds the player in the gap, so this test needs another place");
+	for (int i = 0; i < 25; i++) check(!isTrappedWhileJumping(gap, free, random), "held between the torch and the wall");
+
+	// The rescue must not move somebody who only runs against a wall or jumps there
+	for (int k = 0; k < 20; k++)
+	{
+		float angle = 6.283f * (random() % 1000) / 1000;
+		place(onGround(71.8f, -88.0f), glm::degrees(angle));
+		glm::vec3 last = player.node->position;
+		key(GLFW_KEY_W, true);
+		for (int i = 0; i < 300; i++)
+		{
+			key(GLFW_KEY_SPACE, k % 2 && i % 40 < 3);
+			step(1.0 / 60);
+			check(glm::distance(player.node->position, last) < 0.6f, "the rescue moved a free player");
+			last = player.node->position;
+		}
+		releaseKeys(); step();
+	}
+}
+
 // Is a place inside the box around a model?
 static bool isInBox(const Node& node, glm::vec3 place)
 {
@@ -1989,7 +2040,7 @@ static void testTrappedPlayer(int sceneNumber, unsigned part, unsigned parts, in
 			if (isWet) continue;
 			runs++;
 			if (isTrapped(p, rate) && isTrapped(start, rate)) { std::cout << "closed place: " << thing.name << " " << start.x << " " << start.z << std::endl; continue; }	// nobody can get in there
-			if (isTrapped(p, rate) && ++suspects && isTrappedWithKeys(p, lastFree, rate, random))
+			if (isTrapped(p, rate) && ++suspects && (isTrappedWithKeys(p, lastFree, rate, random) || isTrappedWhileJumping(p, lastFree, random)))
 			{
 				std::ostringstream text;
 				text << "trapped at the " << thing.name << " (" << thing.place.x << ", " << thing.place.z << "): place " << p.x << " " << p.y << " " << p.z << ", " << rate << " steps, start " << start.x << " " << start.z << ", aim " << aim << ", speed " << speed << ", jumps " << first << " " << second << ", release " << release << ", turn " << turnAt << " " << turnTo;
@@ -2252,6 +2303,7 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "octree") testOctree(number, 20000);
 	else if (name == "minimised1") testMinimised(CAMP, number);
 	else if (name == "minimised2") testMinimised(KITCHEN, number);
+	else if (name == "wedged") testWedged(number);
 	else if (name == "trapped1") testTrappedPlayer(CAMP, number % 100, 8, 60 + number / 100 * 100);
 	else if (name == "trapped2") testTrappedPlayer(KITCHEN, number % 100, 4, 60 + number / 100 * 100);
 	else if (name == "swallowed1") testSwallowed(CAMP, number);

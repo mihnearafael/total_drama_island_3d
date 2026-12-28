@@ -106,6 +106,7 @@ static void checkBody(glm::vec3 p)
 				if (simulatedTime - lastTime > 0.25) inARow = 0;
 				inARow++; lastTime = simulatedTime;
 				bool onMovingThing = isMovingThingNear(p);
+				for (auto& e : enemies->children) if (glm::distance(e->position, p) < 4.0f) onMovingThing = true;		// a rock can already be back at the top
 				// (or it carries the player down, then the feet follow it up to 10 cm behind)
 				if (space > 0.45f && !(onMovingThing && (inARow < 3 || p.y - below < 0.1f)))
 				{
