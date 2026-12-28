@@ -54,11 +54,11 @@ void createPlatforms()
 	}
 }
 
-// Is the player standing on this platform of 3 x 3 m? One foot is enough
+// Is the player standing on this platform of 3 x 3 m? One foot is enough, also on the lower edge around the planks
 static bool isUsed(const Node& platform)
 {
 	glm::vec3 difference = glm::abs(player.node->position - platform.position);
-	return player.onGround && difference.x < 1.65f && difference.z < 1.65f && difference.y < 0.1f;
+	return player.onGround && difference.x < 1.65f && difference.z < 1.65f && difference.y < 0.3f;
 }
 
 void updatePlatforms(float dt)

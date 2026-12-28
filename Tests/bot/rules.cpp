@@ -2137,6 +2137,37 @@ static void testCombo(unsigned seed)
 	std::cout << "kinds:"; for (int c : where) std::cout << " " << c; std::cout << " wins " << wins << " losses " << losses << std::endl;
 }
 
+// Whoever lands on a raft or on a sinking platform, also on its edge, is carried by it
+static void testCarried(unsigned seed)
+{
+	std::mt19937 random(seed);
+	std::uniform_real_distribution<float> part(-1, 1);
+	startScene(CAMP, seed % 2);
+	hideEnemies(); hideTraps();
+	std::vector<Node*> moving;
+	for (auto& p : environment->find("Platforms")->children) if (p->solid == MOVING) moving.push_back(p.get());
+	int landed = 0, lost = 0;
+	for (int i = 0; i < 1500; i++)
+	{
+		Node* platform = moving[random() % moving.size()];
+		double dt = i % 3 == 0 ? 1 / 20.0 : i % 3 == 1 ? 1 / 60.0 : 1 / 144.0;
+		glm::vec3 offset(part(random) * 1.7f, 0.5f + part(random) * 0.4f, part(random) * 1.7f);
+		if (i % 2) (random() % 2 ? offset.x : offset.z) = (random() % 2 ? 1 : -1) * (1.5f + part(random) * 0.17f);		// near an edge
+		for (int k = random() % 200; k > 0; k--) { player.node->position = CAMP_CENTER; playerWasMoved = true; step(1 / 60.0); }
+		place(platform->position + offset); player.onGround = false; player.hearts = 3;
+		for (int k = 0; k < 400 && !player.onGround && player.hearts == 3 && player.node->position.y > -0.55f; k++) step(dt);
+		if (!player.onGround || player.hearts < 3) continue;
+		landed++;
+		glm::vec3 first = player.node->position - platform->position, last = first;
+		for (double t = 0; t < 1.5 && player.onGround && player.node->position.y > -0.4f; t += dt) { step(dt); last = player.node->position - platform->position; }
+		if (glm::distance(glm::vec2(first.x, first.z), glm::vec2(last.x, last.z)) < 0.35f) continue;
+		lost++;
+		std::cout << "lost by the platform at " << platform->position.x << ", " << 1 / dt << " FPS: stood at " << first.x << " " << first.y << " " << first.z << ", then at " << last.x << " " << last.y << " " << last.z << std::endl;
+	}
+	std::cout << landed << " landings, lost " << lost << std::endl;
+	check(lost == 0, "a platform leaves the player behind");
+}
+
 void runRules(const std::string& name, unsigned number)
 {
 	int before = failures;
@@ -2168,6 +2199,7 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "grease") testGrease();
 	else if (name == "replay") testReplay(number);
 	else if (name == "combo") testCombo(number);
+	else if (name == "carried") testCarried(number);
 	else if (name == "recipe") testRecipe(number);
 	else if (name == "flags") testFlagsAndCatapults();
 	else if (name == "itemmodels") testItemModels();
