@@ -12,7 +12,7 @@ This file is for the team. It stays outside the submission folder.
 - **Bonus**: extra points.
 - **Info**: nothing to do.
 
-**Status**: `todo`, `done` (proved in the running game), `checked` (Part 1 audit), `team` (you do it), `info`.
+**Status**: `todo`, `done` (proved in the running game), `checked` (Part 1 audit), `team` (you do it), `open` (not possible on this laptop, see the proof), `info`. The proof of every `done` row is in the table at the end.
 
 Points of Part 2: 6 + 3 + 2 + 1 + 2 + 2 + 2 + 2 + 5 = **25**. Bonus: 2 + 3 + 1 + "varying".
 
@@ -186,3 +186,4 @@ Title, the headings ("Tasks", "Points", "Part 1 (15p)", "Part 2 (25p)", "Points 
 ## Change log
 
 - Step 1: file written after two full readings, as text and as page images.
+- After Step 4: status of every row and the proof table.

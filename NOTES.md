@@ -339,9 +339,10 @@ Our files in `GameEngine/Source` (same style as the engine: tabs, camelCase, sho
 | `Scene/scene` | Draws the scene graph, skips what the camera cannot see |
 | `Scene/lights` | Sun and moon, the 16 closest torches and lamps, the spotlight |
 | `Scene/terrain` | The height of the island: wave formula, the trails are flat |
+| `Scene/sea` | The grid of the sea. Every point knows how deep the water is there; the waves are made in the shader |
 | `Scene/trails` | Where the trials go, their walls, torches, checkpoints and catapults |
 | `Scene/platforms` | Platforms, logs and rafts on the lagoon |
-| `Scene/camp`, `Scene/scenery` | The camp; plants, landmarks, animals, clouds, the gates of the trials |
+| `Scene/camp`, `Scene/scenery` | The camp; plants, landmarks, animals, balloons, the gates of the trials |
 | `Scene/kitchen` | Chef's house: six rooms, furniture, ingredients, lamps |
 | `Scene/character` | A person made of parts, the walk |
 | `Physics/triangle`, `Physics/octree`, `Physics/physics` | Exact collisions with the triangles of the models |
@@ -351,11 +352,11 @@ Our files in `GameEngine/Source` (same style as the engine: tabs, camelCase, sho
 | `Tasks/tasks` | Six tasks, texts, distance checks, recipe |
 | `Gui/gui` | All Dear ImGui windows |
 | `Save/save` | Text file with the whole state, checkpoints |
-| `Shaders/GLSL/Mountain*`, `Water*`, `Flag*`, `Item*`, `Flame*` | Own shaders for terrain, water, cloth, items and fire |
+| `Shaders/GLSL/Mountain*`, `Water*`, `Sky*`, `Flag*`, `Item*`, `Flame*` | Own shaders for terrain, water, sky, cloth, items and fire |
 
-Changed engine files: `main.cpp`, `Camera/camera`, `Globals/globals`, `Window/window.cpp`, `Shaders/GLSL/Simple*` and `Light*` (lighting), the files of B1 to B9.
+Changed engine files: `main.cpp`, `Camera/camera`, `Globals/globals`, `Window/window.cpp`, `Texture/textureLoader` (a second function, `LoadCubemap`), `Shaders/GLSL/Simple*` and `Light*` (lighting), the files of B1 to B9.
 
-The models and textures were made by AI with a tool that is not in the repo: OBJ files with few triangles (at most about 2,500, the whole island 45,000) and 24-bit BMP textures, the two formats the engine reads.
+The models and textures were made by AI with a tool that is not in the repo: OBJ files with few triangles (at most about 2,500; the ground of the island has 45,000 and the sea 127,000) and 24-bit BMP textures, the two formats the engine reads.
 
 ## 12. The numbers
 
@@ -466,11 +467,14 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 | Closed gate that is opened | An invisible moving object does not collide |
 | Player and Chef with something hollow between them | Chef only uses squares that he can reach |
 | Saved file of zeros after a power cut | Its checksum cannot be read, so it is refused |
+| Branches on a steep slope hold the player like a wedge | After one second without any way the player comes back to the last free place. The pause window also has "Back to the last checkpoint" |
+| Very slow computer or a Debug build | A frame moves the game on by at most 0.1 s, so it becomes slower but never stops. Names are searched in the small branches first |
+| Very small window | It cannot be made smaller than 640 x 360 |
 
 ## 15. Tests
 
 - `Tests/` holds a bot that is compiled together with the real game sources. It replaces only the clock, the keyboard and the mouse, so the real game loop runs, much faster than real time. Everything is C++ and CMake.
-- `bot rules <test> <number>`: about 45 rule tests (list at the end of `Tests/bot/rules.cpp`). `bot monkey`: random keys and clicks. `bot trial`, `bot house`, `bot play`: a planning bot plays one trial, the house or whole games, also with mistakes on purpose. `bot script`: commands from a text, for pictures.
+- `bot rules <test> <number>`: 54 rule tests (list at the end of `Tests/bot/rules.cpp`). `bot monkey`: random keys and clicks. `bot trial`, `bot house`, `bot play`: a planning bot plays one trial, the house or whole games, also with mistakes on purpose. `bot script`: commands from a text, for pictures.
 - After every frame the bot checks: no NaN, nobody under the ground, nobody inside a wall, nobody floats, the camera is not inside something, the hearts are right.
 - The seed of every run is written down, so every bug can be repeated.
 - Memory checks with the compiler's sanitizers (`-DSANITIZE=ON`).
@@ -490,3 +494,5 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 - Exact collisions, long trials, fourteen kinds of traps, trap designs, Chef's house with six rooms, scenery.
 - Sections 11, 12, 14 and 15 rewritten: they describe the finished game.
 - E at flags and catapults, gates, new menu, fewer details, fixes after a code review: the camera jump, blinking in flight, the flag models after loading, memory of the octree, Chef's pause.
+- Found by the test rounds: pines on steep slopes held the player, the gate of the lagoon could be passed at its side, Chef could hit through a wall, windows smaller than 640 x 360 cut off buttons.
+- Bonuses: Gerstner waves (`Scene/sea`, `Water` shaders) and the skybox with a cubemap for the day and one for the night (`Sky` shaders). Save and load also in the story window. README with the light, the water and the sky.
