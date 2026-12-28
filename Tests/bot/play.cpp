@@ -71,8 +71,13 @@ static void checkBody(glm::vec3 p)
 	old = p;
 	playerWasMoved = false;
 
+	// While the window is minimised the game stands still. Then this is the same moment again, there is nothing new to check
+	static double lastTime = -1;
+	bool standsStill = gameTime == lastTime;
+	lastTime = gameTime;
+
 	// Nobody floats: whoever stands has the feet exactly on a surface
-	if (player.onGround && player.velocity.y <= 0 && gameState == PLAYING)		// after a hit the player starts with a small hop
+	if (!standsStill && player.onGround && player.velocity.y <= 0 && gameState == PLAYING)		// after a hit the player starts with a small hop
 	{
 		// The traps move after the player. One step of a stomper is at most 4 cm up or 20 cm down
 		const float ABOVE = 0.045f;
@@ -100,8 +105,7 @@ static void checkBody(glm::vec3 p)
 				static int inARow = 0; static double lastTime = 0;
 				if (simulatedTime - lastTime > 0.25) inARow = 0;
 				inARow++; lastTime = simulatedTime;
-				bool onMovingThing = false;
-				for (auto& e : enemies->children) if (glm::distance(e->position, p) < 4.0f) onMovingThing = true;
+				bool onMovingThing = isMovingThingNear(p);
 				// (or it carries the player down, then the feet follow it up to 10 cm behind)
 				if (space > 0.45f && !(onMovingThing && (inARow < 3 || p.y - below < 0.1f)))
 				{
@@ -138,7 +142,15 @@ void checkWorld()
 		check(std::max(std::abs(p.x), std::abs(p.z)) < 290.0f, "the player left the island");
 		check(p.y > getGroundHeight(p.x, p.z) - 0.01f, "the player is under the ground");
 		check(p.y > -1.21f, "the player is under the water");
-		check(isFlying || wasFlying || p.y < std::max(getGroundHeight(p.x, p.z), 0.2f) + 14.0f, "the player flies away");
+		// Two jumps reach 3.4 m. In a long frame the player can land and jump again, so twice as much is the limit. Only the catapult throws higher
+		static float lastFloor = 0, lastHeight = 0;
+		static long lastFrame = 0;		// some tests play frames without this check, then it starts again
+		bool isNew = frameCount > lastFrame + 1;
+		lastFrame = frameCount;
+		bool wasPutBack = p.y > lastHeight + 1.1f && glm::distance(p, player.safePosition) < 1.0f;		// out of the water, to the last dry place
+		lastHeight = p.y;
+		if (isNew || isFlying || wasFlying || playerWasMoved || wasPutBack || player.onGround) lastFloor = p.y;
+		check(p.y < lastFloor + 7.0f, "the player flies away at " + std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.z) + ", last on the ground at " + std::to_string(lastFloor));
 		check(!isFlying || player.flightTime <= 5.0f, "the flight is too long");
 		check(player.hearts <= 3.0f && player.hearts > -1.01f, "wrong number of hearts");
 		check(player.hearts > 0.0f || gameState != PLAYING, "plays without hearts");
@@ -645,6 +657,12 @@ Result playGame(int camper, int firstScene, unsigned seed)
 			lastTask = currentTask;
 			lastProgress = simulatedTime;
 			if (getenv("VERBOSE")) std::cout << "  " << (int)(simulatedTime - start) << " s: scene " << currentScene << ", " << getTaskTitle() << ", hearts " << player.hearts << std::endl;
+		}
+		static size_t lastItems = 0;
+		if (inventory.size() != lastItems)
+		{
+			lastItems = inventory.size(); lastProgress = simulatedTime;
+			if (getenv("VERBOSE")) std::cout << "  " << (int)(simulatedTime - start) << " s: " << lastItems << " items" << std::endl;
 		}
 		if (simulatedTime - lastProgress > 600) result.problem = "no progress in task " + std::to_string(currentTask + 1);
 		if (result.deaths > 60) result.problem = "too many deaths";

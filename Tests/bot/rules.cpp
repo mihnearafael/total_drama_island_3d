@@ -1901,6 +1901,41 @@ static bool isInSomeTrap(glm::vec3 place)
 	return false;
 }
 
+// Minimises the window at random moments, in the air, on moving things and beside Chef. The game must stand still and then go on
+static void testMinimised(int sceneNumber, unsigned seed)
+{
+	std::mt19937 random(seed);
+	std::vector<Node*> traps;
+	auto start = [&] { startScene(sceneNumber, seed % 2); traps.clear(); for (auto& e : enemies->children) if (e->children.size() > 0) traps.push_back(e.get()); };
+	start();
+	int inTheAir = 0, onTraps = 0, tries = 400;
+	for (int n = 0; n < tries; n++)
+	{
+		if (gameState != PLAYING) start();
+		player.hearts = 3;
+		glm::vec3 p = traps[random() % traps.size()]->getWorldPosition() + glm::vec3((int)(random() % 5) - 2.0f, 0, (int)(random() % 5) - 2.0f);
+		p.y = surfaceAt(p + glm::vec3(0, 3, 0), 0) + 0.01f;
+		if (p.y > -0.5f && isFreePlace(p)) place(p, (float)(random() % 360));
+		key(GLFW_KEY_W, true); key(GLFW_KEY_SPACE, random() % 2 == 0);
+		for (int i = random() % 40; i > 0 && gameState == PLAYING; i--) step(random() % 4 ? 1.0 / 60 : 0.1);
+		if (gameState != PLAYING) { releaseKeys(); continue; }
+
+		glm::vec3 position = player.node->position, velocity = player.velocity;
+		float hearts = player.hearts; double time = gameTime;
+		std::vector<glm::vec3> places;
+		for (Node* t : traps) places.push_back(t->position + t->children[0]->position + t->children[0]->rotation);
+		inTheAir += !player.onGround; onTraps += isMovingThingNear(position);
+		resize(0, 0);
+		for (int i = 0; i < 30; i++) { if (i % 7 == 3) { key(GLFW_KEY_SPACE, i % 2 == 0); key(GLFW_KEY_D, i % 2 == 0); } step(i == 20 ? 3600 : 1.0 / 60); }
+		check(player.node->position == position && player.velocity == velocity && player.hearts == hearts && gameTime == time, "the player goes on while the window is minimised");
+		for (size_t i = 0; i < traps.size(); i++) check(traps[i]->position + traps[i]->children[0]->position + traps[i]->children[0]->rotation == places[i], "a trap goes on while the window is minimised");
+		resize(1280, 720); releaseKeys();
+		for (int i = 0; i < 30 && gameState == PLAYING; i++) step(1.0 / 60);
+		check(gameState != PLAYING || gameTime > time + 0.4, "the game does not go on");
+	}
+	std::cout << "scene " << sceneNumber << ": minimised " << tries << " times, " << inTheAir << " in the air, " << onTraps << " beside a moving trap" << std::endl;
+}
+
 // Walks and jumps at every solid object of a scene from all sides, and then tries to get away
 static void testTrappedPlayer(int sceneNumber, unsigned part, unsigned parts, int tries)
 {
@@ -2215,6 +2250,8 @@ void runRules(const std::string& name, unsigned number)
 	else if (name == "terrain") testTerrain();
 	else if (name == "shortcuts") testShortcuts();
 	else if (name == "octree") testOctree(number, 20000);
+	else if (name == "minimised1") testMinimised(CAMP, number);
+	else if (name == "minimised2") testMinimised(KITCHEN, number);
 	else if (name == "trapped1") testTrappedPlayer(CAMP, number % 100, 8, 60 + number / 100 * 100);
 	else if (name == "trapped2") testTrappedPlayer(KITCHEN, number % 100, 4, 60 + number / 100 * 100);
 	else if (name == "swallowed1") testSwallowed(CAMP, number);

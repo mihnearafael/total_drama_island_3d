@@ -84,6 +84,14 @@ float spaceAround(glm::vec3 point, float longest)
 	return space;
 }
 
+bool isMovingThingNear(glm::vec3 point)
+{
+	std::vector<Triangle> triangles;
+	for (const Node* node : moving) if (node->visible) addTriangles(*node, { point - glm::vec3(1.5f), point + glm::vec3(1.5f) }, triangles);
+	for (const Triangle& t : triangles) if (distanceTo(t, point) < 1.5f) return true;
+	return false;
+}
+
 float overlapAt(glm::vec3 p)
 {
 	float overlap = 0;

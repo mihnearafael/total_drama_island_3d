@@ -6,6 +6,7 @@
 void readWorld();												// after a scene was built
 const std::vector<Triangle>& allTriangles();					// everything that stands still
 std::vector<const Triangle*> trianglesNear(glm::vec3 low, glm::vec3 high);
+bool isMovingThingNear(glm::vec3 point);		// a triangle of something that moves, at most 1.5 m away
 
 float distanceTo(const Triangle& t, glm::vec3 point);
 float spaceAround(glm::vec3 point, float longest);				// to the closest triangle that stands still
