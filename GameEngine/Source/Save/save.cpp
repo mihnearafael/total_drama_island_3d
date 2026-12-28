@@ -58,11 +58,12 @@ static double readNumber(std::istream& file, const std::string& name)
 	return number;
 }
 
+// Read as double, because some compilers refuse to read the very smallest floats
 static glm::vec3 readCoordinates(std::istream& file)
 {
-	glm::vec3 v(0.0f);
-	file >> v.x >> v.y >> v.z;
-	return v;
+	double x = 0.0, y = 0.0, z = 0.0;
+	file >> x >> y >> z;
+	return glm::vec3((float)x, (float)y, (float)z);
 }
 
 static glm::vec3 readVector(std::istream& file, const std::string& name)
