@@ -474,7 +474,7 @@ Differences from the 2D game, on purpose: Esc opens a pause window with a Quit b
 ## 15. Tests
 
 - `Tests/` holds a bot that is compiled together with the real game sources. It replaces the clock, the keyboard and the mouse, and it can skip the drawing, so the real game loop runs, much faster than real time. Everything is C++ and CMake.
-- `bot rules <test> <number>`: 52 rule tests (list at the end of `Tests/bot/rules.cpp`). `bot monkey`: random keys and clicks. `bot trial`, `bot house`, `bot play`: a planning bot plays one trial, the house or whole games, also with mistakes on purpose. `bot script`: commands from a text, for pictures.
+- `bot rules <test> <number>`: 53 rule tests (list at the end of `Tests/bot/rules.cpp`). `bot monkey`: random keys and clicks. `bot trial`, `bot house`, `bot play`: a planning bot plays one trial, the house or whole games, also with mistakes on purpose. `bot script`: commands from a text, for pictures.
 - After every frame the bot checks: no NaN, nobody under the ground, nobody inside a wall, nobody floats, the camera is not inside something, the hearts are right.
 - The seed of every run is written down, so every bug can be repeated.
 - Memory checks with the compiler's sanitizers (`-DSANITIZE=ON`).

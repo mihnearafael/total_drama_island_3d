@@ -577,6 +577,23 @@ static void testTasks()
 
 // ---------- R88: Chef finds the player everywhere
 
+// All places of the house where a player can walk to from its middle, in steps of 15 cm. Some furniture is hollow, but nobody can get into it
+static std::set<std::pair<int, int>> findReachablePlaces()
+{
+	std::set<std::pair<int, int>> reached = { { 0, 27 } };
+	std::vector<std::pair<int, int>> border = { { 0, 27 } };
+	while (!border.empty())
+	{
+		auto [x, z] = border.back(); border.pop_back();
+		for (auto next : { std::pair<int, int>(x + 1, z), { x - 1, z }, { x, z + 1 }, { x, z - 1 } })
+		{
+			glm::vec3 p(next.first * 0.15f, 0.01f, next.second * 0.15f);
+			if (isInHouse(p) && !reached.count(next) && isFreePlace(p)) { reached.insert(next); border.push_back(next); }
+		}
+	}
+	return reached;
+}
+
 static void testChef(unsigned seed)
 {
 	std::mt19937 random(seed);
@@ -584,7 +601,18 @@ static void testChef(unsigned seed)
 	startScene(KITCHEN, seed % 2);
 	std::vector<glm::vec3> places;
 	// 60 places anywhere in the house, also the narrow ones beside the furniture. The traps are where they always are
-	while (places.size() < 60) { glm::vec3 p(part(random) * 77.4f - 38.7f, 0.01f, part(random) * 35.4f - 26.7f); if (isFreePlace(p)) places.push_back(p); }
+	std::set<std::pair<int, int>> reachable = findReachablePlaces();
+	int hollow = 0;
+	while (places.size() < 60)
+	{
+		glm::vec3 p(part(random) * 77.4f - 38.7f, 0.01f, part(random) * 35.4f - 26.7f);
+		if (!isFreePlace(p)) continue;
+		bool isReachable = false;
+		for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (reachable.count({ (int)std::lround(p.x / 0.15f) + x, (int)std::lround(p.z / 0.15f) + z })) isReachable = true;
+		if (isReachable) places.push_back(p);
+		else { hollow++; std::cout << "nobody can walk to " << p.x << " " << p.z << std::endl; }
+	}
+	std::cout << reachable.size() << " places of 15 cm can be reached, " << hollow << " free places are inside furniture" << std::endl;
 	Node* chef = enemies->find("Chef");
 	double longest = 0; int reached = 0, looked = 0;
 	for (glm::vec3 p : places)
